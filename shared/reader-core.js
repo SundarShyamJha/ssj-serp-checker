@@ -189,8 +189,8 @@ async function ssjReadPage(mode) {
     }
   };
 
-  // Google's newer encrypted result links (google.com/goto?...) appear mainly for signed-out
-  // users. They cannot be decoded on the page, so fall back to the domain Google displays.
+  // Google's newer encrypted result links (google.com/goto?...) appear for signed-out
+  // users. They cannot be decoded on the page; see resolve() for how they are filled in.
   const isHiddenLink = (href) => {
     try {
       const u = new URL(href, location.href);
@@ -369,7 +369,10 @@ async function ssjReadPage(mode) {
       const title = (a.getAttribute('aria-label') || textOf(a, 120) || textOf(labelEl, 120) || '').replace(/^Opens in new tab\.?\s*/i, '');
       const key = c && (c.url || (c.domain ? `hidden:${c.domain}:${title}` : `hidden:${c.href}`));
       if (!c || seen.has(key)) continue;
+      // A hidden source with no name, or the same name as a source already listed, adds nothing.
+      if (c.hidden && (!title.trim() || seen.has(`name:${title.trim().toLowerCase()}`))) continue;
       seen.add(key);
+      if (title.trim()) seen.add(`name:${title.trim().toLowerCase()}`);
       out.ai_overview.sources.push({ position: out.ai_overview.sources.length + 1, title, url: c.url, domain: c.domain, ...(c.hidden ? { link_hidden: true, href: c.href } : {}) });
     }
     if (!out.ai_overview.sources.length) out.warnings.push('AI Overview heading found but no cited links were readable yet. It may still be loading: wait 2 seconds and run the reader again.');

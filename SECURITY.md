@@ -7,7 +7,7 @@ Please report security problems privately through GitHub's [private vulnerabilit
 ## What is in scope
 
 - The local bridge between the connector and the extension (`127.0.0.1`, ports 47615 to 47619)
-- The extension's handling of Google cookies in clean view
+- How the extension opens and reads Google tabs in your browser
 - Anything that could let a web page, another extension or another program misuse either part
 
 ## How the local bridge is protected

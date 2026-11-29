@@ -4,7 +4,7 @@
 
 # SSJ Serp Checker
 
-**See exactly what Google ranks for any keyword, in any country or city, signed out of Google.**<br>
+**See exactly what Google ranks for any keyword, in any country or city, right beside the real results page.**<br>
 AI Overview sources, organic results, People also ask, videos, news and forums, in ranking order, with every link ready to copy.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-6d55ec?style=flat-square)](LICENSE)
@@ -21,7 +21,7 @@ AI Overview sources, organic results, People also ask, videos, news and forums, 
 
 Your own Google results are personalised. They follow your sign-in, your search history and where you are. If you write content, run SEO or GEO, or report rankings to clients, you need the results your audience sees in their market.
 
-SSJ Serp Checker gives you those results. Type a keyword, pick a country (and a city if you want), and it returns every section of the results page in order, from a clean, signed-out search. Run it from a Chrome extension, or ask Claude to run it for you.
+SSJ Serp Checker gives you those results. Type a keyword in the side panel, pick a country (and a city if you want), and Google opens in the tab beside it, set to that place with personal results switched off. The panel lists every section of the results page in order, with every link ready to copy. Run it from the Chrome extension, or ask Claude to run it for you.
 
 It is free, open source and written from scratch with no third-party libraries. There is no SERP API, no account and no server in the middle.
 
@@ -49,7 +49,7 @@ For every keyword:
 4. **Videos, News and Forums**: the full ranking from each of those Google tabs, plus any block shown on the main page
 5. **Copy-ready links** for each section, a copy button on every link, CSV export and a Markdown report
 
-Each check also says how it ran: signed in or signed out, and the location Google confirmed in its own footer. That way you know the ranking is clean.
+Each check also says how it ran: the location Google confirmed in its own footer, and that personal results were off. That way you know which market you are looking at.
 
 <p align="center"><img src="docs/results.png" alt="The results screen: AI Overview sources, organic results, People also ask, videos and forums, each with copy buttons" width="92%"></p>
 
@@ -57,7 +57,7 @@ Each check also says how it ran: signed in or signed out, and the location Googl
 
 1. **Download** `ssj-serp-checker-extension.zip` (and `ssj-serp-checker.mcpb` if you use Claude Desktop) from the [latest release](https://github.com/SundarShyamJha/ssj-serp-checker/releases/latest).
 2. **Install the extension:** unzip it, open `chrome://extensions`, switch on **Developer mode**, click **Load unpacked** and pick the folder.
-3. **Run a check:** click the SSJ Serp Checker icon, type a keyword, pick a country and click **Run check**.
+3. **Run a check:** click the SSJ Serp Checker icon to open the side panel, type a keyword, pick a country and click **Run check**. Google opens in the tab beside the panel and the ranking fills in as each page is read.
 
 For Claude, double-click the `.mcpb` file to add the connector to Claude Desktop, then ask: *"Use SSJ Serp Checker to check best rank checker in the United States."*
 
@@ -67,9 +67,9 @@ For Claude, double-click the `.mcpb` file to add the connector to Claude Desktop
 
 | What you install | How a check runs |
 |---|---|
-| **Extension only** | Type keywords into the extension and see results on its own screen. No Claude needed. |
+| **Extension only** | Type keywords into the side panel. Google opens in the tab beside it and the panel lists every ranking link. No Claude needed. |
 | **Connector only** | Claude opens each search in your browser, reads the page with the connector's page reader and builds the report. |
-| **Both (recommended)** | Ask Claude. The connector hands the check to the extension, which runs it signed out in a minimised window and sends the results straight back. One step for Claude, with full links. |
+| **Both (recommended)** | Ask Claude. The connector hands the check to the extension, which runs it in a background tab of your Chrome window and sends the results straight back. One step for Claude, with every link. |
 
 The connector and the extension talk over a small server on your own computer (`127.0.0.1`, ports 47615 to 47619). Nothing between them goes over the internet, and web pages cannot use that connection.
 
@@ -119,7 +119,7 @@ With the extension installed, checks run the same way in any of these clients. W
 
 ## Check the link
 
-Open the extension's popup. With Claude Desktop running and the connector installed, the top right says **Linked to Claude**. **Standalone** means the connector isn't running; the extension still works on its own.
+Open the side panel (click the extension's icon). With Claude Desktop running and the connector installed, the top right says **Linked to Claude**. **Standalone** means the connector isn't running; the extension still works on its own.
 
 You can also ask Claude: *"Is my SSJ Serp Checker extension connected?"*
 
@@ -140,20 +140,21 @@ ai visibility tool, llm rank tracker, geo software
 Run SSJ Serp Checker for "kubernetes cost optimization" in Austin, Texas, and copy the forum links.
 ```
 
-With the extension linked, the check runs in a minimised Chrome window and the report comes back with a table per section and a **Links to copy** block for each. Say *"copy the video links"* and Claude puts them on your clipboard. Long checks keep running while Claude waits and checks back.
+With the extension linked, the check runs in a background tab of your Chrome window (it closes when the check is done) and the report comes back with a table per section and a **Links to copy** block for each. Say *"copy the video links"* and Claude puts them on your clipboard. Long checks keep running while Claude waits and checks back.
 
 ## Run a check from the extension
 
-<p align="center"><img src="docs/popup.png" alt="The popup: keywords, country, city, what to read, depth and view" width="360"></p>
+<p align="center"><img src="docs/side-panel.png" alt="The side panel: a new check, and the results listed the way Google shows them, with copy buttons" width="760"></p>
 
-1. Click the SSJ Serp Checker icon.
+1. Click the SSJ Serp Checker icon. The side panel opens on the right of your window.
 2. Type keywords, one per line (up to 20).
 3. Pick a country, and a city if you want one.
 4. Choose what to read: **Main results**, and the **Videos**, **News** or **Forums** tabs for their full rankings.
-5. Pick **Clean** (Google embedded and signed out, like SERP simulators show it) or **My Google** (your own signed-in view).
-6. Click **Run check**. The full view opens and fills in as each page is read.
+5. Click **Run check**. Google opens in a tab beside the panel, one page at a time, and the panel fills in as each page is read.
+6. When it is done, the Google tab shows the main results page and the panel lists every section next to it, the way Google shows them: site, address and title. Each section's **Google** button shows that tab of the search beside the panel.
+7. Click **Expand** for the full report page, with history, CSV export and the Markdown report.
 
-<p align="center"><img src="docs/new-check.png" alt="The full view with the new check form" width="92%"></p>
+<p align="center"><img src="docs/new-check.png" alt="The full report page with the new check form" width="92%"></p>
 
 ## Copy links and export
 
@@ -164,21 +165,15 @@ With the extension linked, the check runs in a minimised Chrome window and the r
 - **Copy report (Markdown)** copies the whole report for docs, Notion or Slack.
 - **History** keeps your last 30 checks, including the ones Claude ran.
 
-## Why results differ from your own Google
+## How a search is run
 
-Google ranks results differently for signed-in accounts, even with personalisation switched off. In a side-by-side test of the same keyword, a signed-in check and a signed-out check shared only 4 or 5 of their top 9 results.
+Searches run in a normal tab of your own Chrome, like a search simulator. Every search carries the country (`gl`), the language (`hl`), the exact location in Google's own location code (`uule`), personalisation off (`pws=0`) and no auto-correction (`nfpr=1`). The report then reads the location Google shows in its footer and confirms it matches.
 
-In **Clean** view, Google loads inside the extension's own page, in an embedded frame, the same way SERP simulator extensions show it:
+**Signed in to Google in Chrome (recommended):** Google links every result straight to its page, so every AI Overview source, organic result, video, news story and forum thread comes back with its real link, in about a second per page.
 
-- the frame gets only the cookies a third-party frame would get, so your sign-in is left out and Google shows the signed-out page
-- your other browser cookies still go along, so Google sees a normal browser and robot checks stay rare
-- Google can't write cookies back into your browser
+**Signed out:** Google hides most result links behind its own redirect (`google.com/goto`), which can't be followed without opening each page. The extension still fills in what the page itself carries: every YouTube video from its video id, and the AI Overview sources Google embeds in the page. Other rows show the site's domain with a note, and the panel tells you to sign in to Google to see them.
 
-Your other tabs and your Google sign-in stay exactly as they are.
-
-Every search also carries the country (`gl`), the language (`hl`), the exact location in Google's own location code (`uule`), personalisation off (`pws=0`) and no auto-correction (`nfpr=1`). The report then reads the location Google shows in its footer and confirms it matches.
-
-Signed out, Google hides result links behind its own redirect. The extension asks that redirect where it leads, without opening the page, so you still get full links.
+Personalisation is off, but Google can still rank a little differently for signed-in accounts than for signed-out visitors. If you need the signed-out view of a keyword, open the search in a private window to compare.
 
 ## Locations
 
@@ -220,22 +215,19 @@ Chrome shows these permissions when you load the extension:
 
 | Permission | Why it is needed |
 |---|---|
-| Read and change data on `www.google.com`, `google.com`, `consent.google.com` | Open searches, read the results page, and keep the search signed out |
+| Read and change data on `www.google.com`, `consent.google.com` | Open searches and read the results page |
 | Read and change data on `127.0.0.1` | Talk to the Claude connector on your own computer |
-| `cookies` | Work out which Google cookies a third-party frame would get, so the clean view leaves your sign-in out. They are never stored or sent anywhere except Google. |
-| `declarativeNetRequest` | Apply those cookies to the extension's own search frame only |
-| `webNavigation` | Find the Google frame inside the extension's search page |
-| `webRequest` | Read where Google's hidden result links lead |
-| `scripting` | Run the page reader in the extension's search tab |
+| `sidePanel` | Show the extension in Chrome's side panel, next to the Google tab |
+| `scripting` | Run the page reader in the Google tab the check opened |
 | `storage` | Keep your checks and settings in your browser |
 | `offscreen`, `alarms` | Keep the link to the connector alive in the background |
 | `notifications` | Tell you when Google asks for a robot check |
 
 ## Robot checks
 
-SSJ Serp Checker never tries to answer or get around Google's checks. If Google asks "are you a robot?", the search window comes to the front and you get a notification. Complete it yourself and the check carries on by itself. If nobody answers within 5 minutes, the check stops and keeps what it already read.
+SSJ Serp Checker never tries to answer or get around Google's checks. If Google asks "are you a robot?", the Google tab comes to the front and you get a notification. Complete it yourself and the check carries on by itself. If nobody answers within 5 minutes, the check stops and keeps what it already read.
 
-The extension waits 3 to 6 seconds between searches by default, which keeps these rare. You can change the pace in **Settings**.
+The extension waits 2 to 4 seconds between searches by default, which keeps these rare. You can change the pace in **Settings**.
 
 ## How it stays free
 
@@ -267,13 +259,13 @@ No. The Chrome extension works on its own. The Claude connector adds the option 
 <details>
 <summary><b>Do I need the extension to use the Claude connector?</b></summary>
 
-No, but it helps. Without it, Claude runs each search in your browser itself, which is slower and uses your signed-in view. With it, checks run signed out in one step, with full links.
+No, but it helps. Without it, Claude runs each search in your browser itself, which is slower. With it, checks run in one step, with every link.
 </details>
 
 <details>
 <summary><b>How is this different from a SERP simulator extension?</b></summary>
 
-A simulator shows you Google's page for a location. SSJ Serp Checker reads the whole page and hands you the data: AI Overview sources, organic results, People also ask and the Videos, News and Forums tabs, in order, with copy buttons, CSV export and history. It also keeps your sign-in out of the search, confirms the location Google used, and lets Claude run checks for you.
+A simulator shows you Google's page for a location. SSJ Serp Checker reads the whole page and hands you the data: AI Overview sources, organic results, People also ask and the Videos, News and Forums tabs, in order, with copy buttons, CSV export and history. It also confirms the location Google used, keeps a history of checks, and lets Claude run checks for you.
 </details>
 
 <details>
@@ -298,11 +290,12 @@ Only in your own browser. See [PRIVACY.md](PRIVACY.md).
 
 | What you see | What to do |
 |---|---|
-| Popup says **Standalone** | Start Claude Desktop. The link comes up within a few seconds. |
+| Side panel says **Standalone** | Start Claude Desktop. The link comes up within a few seconds. |
 | Claude says the extension isn't connected | Make sure Chrome is open with the extension switched on. Claude runs the check through the browser in the meantime. |
-| A check says **Needs you** | Click **Show the search window** and answer Google's question. |
+| A check says **Needs you** | Click **Show the Google tab** and answer Google's question. |
 | A section says the tab wasn't read | Tick that tab (Videos, News or Forums) before running the check. |
-| A row says "link hidden by Google" | Google hid that link and the lookup was off or failed. Turn on **Find hidden links** in Settings and run the check again, or use the **My Google** view. |
+| A row says "link hidden by Google" | Chrome is signed out of Google, so Google hid that link. Sign in to Google in Chrome and run the check again. |
+| The icon opens nothing | Update Chrome to version 116 or newer, which has the side panel. |
 | Nothing happens after **Load unpacked** | Pick the folder that contains `manifest.json`, not the zip or its parent folder. |
 
 ## Disclaimer and trademarks
@@ -333,7 +326,7 @@ npm run test:e2e   # real extension + connector against a pretend Google (Playwr
 npm run pack       # builds dist/ssj-serp-checker.mcpb and dist/ssj-serp-checker-extension.zip
 ```
 
-The page reader tests use jsdom (`npm i -D jsdom`); they skip if it isn't installed. The end-to-end suite runs the actual extension against a local copy of Google's page structure. It checks the clean view's cookies, hidden-link lookups, the robot-check hand-off and the connector link, so changes can be tested without touching Google.
+The page reader tests use jsdom (`npm i -D jsdom`); they skip if it isn't installed. The end-to-end suite runs the actual extension against a local copy of Google's page structure. It checks that every link comes back signed in, what is filled in signed out, the Google tab beside the panel, the robot-check hand-off, the side panel's copy buttons and the connector link, so changes can be tested without touching Google.
 
 **Connector tools:** `run_serp_check`, `get_check_results`, `copy_links`, `extension_status`, `plan_serp_check`, `get_page_reader_script`, `build_serp_report`, `list_locations`, `build_search_url`.
 
