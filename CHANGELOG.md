@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0 (30 November 2026)
+
+**New**
+
+- Transcripts button in the Videos section (side panel and full report). One click sends every ranking YouTube video for that keyword to the free [SSJ YouTube Transcript](https://github.com/SundarShyamJha/ssj-youtube-transcript) extension, which reads each video's full transcript as a batch. If that extension is not installed, the button opens its page instead. Nothing else changes.
+- The connector tells Claude it can pass the ranking video links to SSJ YouTube Transcript's `get_transcripts` tool, so "check what ranks, then read the videos" works in one request.
+
 ## 1.3.1 (29 November 2026)
 
 **Fixed**

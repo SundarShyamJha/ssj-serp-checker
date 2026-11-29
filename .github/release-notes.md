@@ -1,4 +1,4 @@
-**SSJ Serp Checker 1.3.1** makes Claude's checks always finish: the connector sends checks only to the newest copy of the extension, and hands any page the extension could not read to Claude's browser. It builds on 1.3.0, which gets every link. Searches now run in your own Chrome session with personal results off, so Google links every result straight to its page, and the extension works from a new side panel right beside the Google tab. See the [changelog](https://github.com/SundarShyamJha/ssj-serp-checker/blob/main/CHANGELOG.md).
+**SSJ Serp Checker 1.4.0** adds a Transcripts button to the Videos section: one click sends every ranking YouTube video to the free [SSJ YouTube Transcript](https://github.com/SundarShyamJha/ssj-youtube-transcript) extension, which reads each video's full transcript. It builds on 1.3.1 (Claude's checks always finish) and 1.3.0 (every link). Searches now run in your own Chrome session with personal results off, so Google links every result straight to its page, and the extension works from a new side panel right beside the Google tab. See the [changelog](https://github.com/SundarShyamJha/ssj-serp-checker/blob/main/CHANGELOG.md).
 
 SSJ Serp Checker is a free, open-source Google rank checker for any country or city.
 
@@ -18,6 +18,7 @@ Install either one, or both: together, Claude runs checks through the extension 
 - A side panel beside the real Google results page, with a copy button on every link, Copy per section and Copy all links
 - 48 countries and any city, set with Google's own location code and confirmed from Google's footer
 - CSV export and a Markdown report on the full report page
+- A Transcripts button in the Videos section sends the ranking YouTube videos to SSJ YouTube Transcript
 - Robot checks are handed to you, never bypassed
 
 See the [README](https://github.com/SundarShyamJha/ssj-serp-checker#readme) for the full guide.

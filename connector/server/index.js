@@ -24,7 +24,7 @@ const { Bridge } = require('./bridge');
 
 const SERVER_NAME = 'sundar-serp-checker';
 const SERVER_TITLE = 'SSJ Serp Checker';
-const SERVER_VERSION = '1.3.1';
+const SERVER_VERSION = '1.4.0';
 const SUPPORTED_PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const READER = `${fs.readFileSync(path.join(__dirname, 'shared', 'reader-core.js'), 'utf8').trim()}\n\nawait ssjReadPage('parts');`;
 const WAIT_MS = Number(process.env.SSJ_WAIT_MS) || 40000;
@@ -71,7 +71,8 @@ const TOOLS = [
     title: 'Check Google rankings',
     description:
       'Start here for any request like "check Google rankings for X in the US". If the SSJ Serp Checker browser extension is connected, it runs the whole check in a background tab of the user\'s Chrome (personal results off, location set) and returns the finished report with every link. If the extension is not connected, it returns the search plan and page reader so you can run the check in the browser yourself (then follow the steps it gives). ' +
-      'If the user did not give a country, call this without country: it returns REGION_NEEDED, then ask the user which country (and optionally city).',
+      'If the user did not give a country, call this without country: it returns REGION_NEEDED, then ask the user which country (and optionally city). ' +
+      'To read what the ranking videos say, pass the video links from the report to the SSJ YouTube Transcript connector\'s get_transcripts tool, if it is installed.',
     inputSchema: {
       type: 'object',
       properties: {

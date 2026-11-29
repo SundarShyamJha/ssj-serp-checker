@@ -215,11 +215,11 @@ function rowsHtml(rows) {
     .join('')}</ol>`;
 }
 
-function section(key, title, count, body, googleVertical, copyAttr) {
+function section(key, title, count, body, googleVertical, copyAttr, extra) {
   const [tone, icon] = SECTION_LOOK[key];
   const copyBtn = count ? `<button class="mini" ${copyAttr || `data-copy-sec="${key}"`} title="Copy every link in this section">${COPY_ICON}Copy</button>` : '';
   const gBtn = googleVertical ? `<button class="mini" data-google="${googleVertical}" title="Show this on Google, in the tab beside the panel">${SSJIcons.google}Google</button>` : '';
-  return `<section class="sec" id="sec-${key}"><div class="sec-head"><span class="tile ${tone}">${SSJIcons[icon]}</span><h3><span class="label-text">${esc(title)}</span><span class="count">${count}</span></h3>${copyBtn}${gBtn}</div>${body}</section>`;
+  return `<section class="sec" id="sec-${key}"><div class="sec-head"><span class="tile ${tone}">${SSJIcons[icon]}</span><h3><span class="label-text">${esc(title)}</span><span class="count">${count}</span></h3>${copyBtn}${gBtn}${extra || ''}</div>${body}</section>`;
 }
 
 function paintSections(c, s, lists) {
@@ -241,7 +241,8 @@ function paintSections(c, s, lists) {
     if (x.block.length) body += `${x.tab.length ? '<div class="sec-sub">Also on the main page</div>' : ''}${rowsHtml(x.block)}`;
     if (!body) body = `<div class="sec-empty">${x.tabRead ? `No ${v} results on the ${v} tab.` : `The ${v} tab is not read yet.`}</div>`;
     const nice = { videos: 'Videos', news: 'News', forums: 'Forums' }[v];
-    html.push(section(v, nice, lists[v].length, body, v));
+    const tx = v === 'videos' && SSJCommon.youtubeLinks(lists.videos).length ? `<button class="mini" data-transcripts="1" title="Read every YouTube video here with SSJ YouTube Transcript">${SSJIcons.play}Transcripts</button>` : '';
+    html.push(section(v, nice, lists[v].length, body, v, undefined, tx));
     jump.push([v, lists[v].length]);
   }
   if (s.paa.length) {
@@ -277,6 +278,10 @@ $('sections').addEventListener('click', async (e) => {
     return copyText(SSJReport.linksText(list), `${list.length} ${SSJReport.LINK_SECTION_LABEL[key]} links copied`);
   }
   if (e.target.closest('[data-copy-paa]')) return copyText(s.paa.join('\n'), `${s.paa.length} questions copied`);
+  if (e.target.closest('[data-transcripts]')) {
+    toast(SSJCommon.transcriptsNote(await SSJCommon.sendToTranscripts(SSJReport.linkLists(s).videos, `Videos for "${s.keyword}"`)));
+    return undefined;
+  }
   const g = e.target.closest('[data-google]');
   if (g) {
     const url = searchUrl(c, s.keyword, g.getAttribute('data-google'));

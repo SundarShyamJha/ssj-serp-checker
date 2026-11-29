@@ -32,7 +32,7 @@ It is free, open source and written from scratch with no third-party libraries. 
 | **Find the pages that rank** for a keyword in your target market | Main results | The top 10, 20 or 30 organic pages in order, ads left out |
 | **Write content that can outrank them** | Main results | Pages to beat, plus the People also ask questions to answer in your FAQ |
 | **See what Google's AI Overview cites** (GEO, AI visibility) | Main results | Every source the AI Overview links to, in the order it cites them |
-| **Find videos that perform** for a topic | Videos tab | The YouTube and other videos Google ranks, in order, as short links |
+| **Find videos that perform** for a topic | Videos tab | The YouTube and other videos Google ranks, in order, as short links; one click on **Transcripts** reads them all with [SSJ YouTube Transcript](https://github.com/SundarShyamJha/ssj-youtube-transcript) |
 | **Track the latest news** on a topic | News tab | The articles Google ranks right now and the outlets covering it |
 | **Find forum threads to join** (Reddit, Quora and others) | Forums tab | The discussions Google ranks, which also feed AI answers |
 | **Compare markets** | Same keyword, different countries | How the US, UK, India or any of 48 countries differ |
@@ -164,6 +164,10 @@ With the extension linked, the check runs in a background tab of your Chrome win
 - **Export CSV** downloads keyword, section, position, title, URL and domain, ready for Google Sheets or Excel.
 - **Copy report (Markdown)** copies the whole report for docs, Notion or Slack.
 - **History** keeps your last 30 checks, including the ones Claude ran.
+
+## Read the ranking videos
+
+The Videos section has a **Transcripts** button. One click sends every ranking YouTube video to [SSJ YouTube Transcript](https://github.com/SundarShyamJha/ssj-youtube-transcript), a separate free extension that reads each video's full transcript as a batch, ready to copy, download or quote. Without it installed, the button opens its page. With both connectors in Claude, ask: *"Check which videos rank for 'best rank checker' in the US, then read each one and summarise what it recommends."*
 
 ## How a search is run
 
