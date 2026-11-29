@@ -1,0 +1,37 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="../../extension/ui.css">
+<style>
+body{margin:0;width:1600px;height:540px;background:var(--paper);font-family:var(--body);padding:48px 56px;box-sizing:border-box}
+h2{font-family:var(--display);font-weight:400;text-transform:uppercase;font-size:60px;line-height:1;margin:0 0 36px}
+.row{display:grid;grid-template-columns:1fr 70px 1fr 70px 1fr 70px 1fr;align-items:stretch}
+.box{border:2px solid var(--ink);border-radius:20px;background:#fff;box-shadow:6px 6px 0 var(--ink);padding:24px 22px;display:grid;gap:10px;align-content:start}
+.box.tint{background:var(--lavender)}
+.tile{width:54px;height:54px;border-radius:14px}
+.tile svg{width:26px;height:26px}
+.box b{font-size:23px}
+.box span{font-size:16.5px;color:var(--muted);line-height:1.45}
+.arrow{display:grid;place-items:center}
+.arrow svg{width:56px;height:30px}
+.note{margin-top:30px;font-size:17px;color:var(--muted)}
+.note b{color:var(--ink)}
+</style></head><body>
+<h2>How the two parts work together</h2>
+<div class="row">
+  <div class="box"><span class="tile lime" id="i1"></span><b>You or Claude</b><span>Type keywords in the extension, or ask Claude: "check best rank checker in the US".</span></div>
+  <div class="arrow"><svg viewBox="0 0 56 30"><path d="M2 15h46M38 5l10 10-10 10" fill="none" stroke="#121117" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <div class="box tint"><span class="tile lav" id="i2" style="background:#fff"></span><b>SSJ connector</b><span>Runs inside Claude Desktop. Builds clean, location-coded searches and the final report.</span></div>
+  <div class="arrow"><svg viewBox="0 0 56 30"><path d="M8 9h40M40 2l8 7-8 7M48 21H8M16 14l-8 7 8 7" fill="none" stroke="#121117" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <div class="box"><span class="tile green" id="i3"></span><b>SSJ extension</b><span>Searches in its own signed-out Chrome window, reads every section, finds hidden links.</span></div>
+  <div class="arrow"><svg viewBox="0 0 56 30"><path d="M2 15h46M38 5l10 10-10 10" fill="none" stroke="#121117" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <div class="box tint"><span class="tile lime" id="i4" style="background:#fff"></span><b>Google</b><span>Sees a normal search from your browser, set to the country and city you picked.</span></div>
+</div>
+<p class="note"><b>The link between them never leaves your computer</b> (127.0.0.1). Each part also works alone: the extension on its own screen, the connector through Claude's browser tools.</p>
+<script src="../../extension/icons.js"></script>
+<script>
+const I=window.SSJIcons;
+document.getElementById('i1').innerHTML=I.chat;
+document.getElementById('i2').innerHTML=I.sparkle;
+document.getElementById('i3').innerHTML=I.shield;
+document.getElementById('i4').innerHTML=I.globe;
+</script>
+</body></html>

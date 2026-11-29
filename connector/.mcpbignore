@@ -1,0 +1,4 @@
+test/
+*.mcpb
+.git/
+node_modules/

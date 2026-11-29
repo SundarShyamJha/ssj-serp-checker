@@ -1,0 +1,30 @@
+name: Google layout change
+description: A section comes back empty or wrong, probably because Google changed its page
+labels: [google-layout]
+body:
+  - type: dropdown
+    id: section
+    attributes:
+      label: Which section
+      multiple: true
+      options:
+        - AI Overview sources
+        - Organic results
+        - People also ask
+        - Videos
+        - News
+        - Forums
+    validations:
+      required: true
+  - type: input
+    id: check
+    attributes:
+      label: Keyword, country and city
+      placeholder: "best rank checker, United States"
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What you see
+      description: What Google shows on the page versus what the report shows. A screenshot of Google's page helps a lot.

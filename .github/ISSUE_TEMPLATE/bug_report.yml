@@ -1,0 +1,32 @@
+name: Bug report
+description: Something doesn't work as described
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: input
+    id: check
+    attributes:
+      label: Keyword, country and city
+      placeholder: "best rank checker, United States, Austin"
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part
+      options:
+        - Chrome extension
+        - Claude connector
+        - Both together
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Extension version (chrome://extensions), connector version, Chrome version, operating system
+      placeholder: "Extension 1.1.0, connector 1.1.0, Chrome 131, Windows 11"

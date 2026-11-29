@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SSJ Serp Checker</title>
+  <link rel="icon" href="icons/icon32.png">
+  <link rel="stylesheet" href="ui.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="#" id="home"><span class="mark">SJ</span><span class="brand-name">SSJ Serp Checker</span></a>
+    <div class="top-right">
+      <span class="status" id="status"><span class="dot"></span><span id="status-text">Checking link</span></span>
+      <button class="btn btn-primary" id="new-btn"><span data-icon="plus"></span>New check</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="side">
+      <h2 class="side-title display">Checks</h2>
+      <nav id="history" class="history"></nav>
+      <div class="side-foot">
+        <button class="btn btn-ghost btn-sm" id="settings-btn"><span data-icon="gear"></span>Settings</button>
+      </div>
+    </aside>
+
+    <main class="main" id="main">
+      <!-- New check -->
+      <section id="new-view" class="new-view" hidden>
+        <div class="new-grid">
+          <div class="new-intro">
+            <h1 class="display hero">Check Google rankings anywhere</h1>
+            <p class="lead">See what ranks for a keyword in any country or city, signed out of Google, with every link in order: AI Overview sources, organic results, videos, news and forums.</p>
+            <ul class="facts">
+              <li><span class="tile lav" data-icon="shield"></span><div><b>Unbiased</b><span>Your search tab is signed out of Google and sends no search history.</span></div></li>
+              <li><span class="tile green" data-icon="globe"></span><div><b>Any location</b><span>48 countries and any city, set the way Google's own location tools do it.</span></div></li>
+              <li><span class="tile lime" data-icon="sparkle"></span><div><b>Works with Claude</b><span>With the SSJ Serp Checker connector, Claude runs checks here for you.</span></div></li>
+            </ul>
+          </div>
+          <div class="card new-card" id="new-form"></div>
+        </div>
+
+        <h2 class="display steps-title">How a check runs</h2>
+        <ol class="steps">
+          <li><span class="num display">01</span><b>Pick keywords</b><span>Up to 20 at a time, typed the way people search.</span></li>
+          <li class="tint"><span class="num display">02</span><b>Set the place</b><span>A country, and a city if you need one. Google treats the search as coming from there.</span></li>
+          <li><span class="num display">03</span><b>Search signed out</b><span>A minimised window searches with no sign-in or history, one page at a time.</span></li>
+          <li class="tint"><span class="num display">04</span><b>Read every section</b><span>AI Overview, organic, People also ask, videos, news and forums, in order.</span></li>
+          <li><span class="num display">05</span><b>Copy and export</b><span>Copy any section's links, every link at once, or export a CSV.</span></li>
+        </ol>
+      </section>
+
+      <!-- One check -->
+      <section id="check-view" hidden>
+        <div class="check-head">
+          <div class="check-title">
+            <h1 class="display" id="c-title"></h1>
+            <div class="meta" id="c-meta"></div>
+          </div>
+          <div class="check-actions">
+            <button class="btn btn-primary btn-sm" id="copy-all"><span data-icon="copy"></span>Copy all links</button>
+            <button class="btn btn-sm" id="export-csv"><span data-icon="download"></span>Export CSV</button>
+            <div class="more">
+              <button class="btn btn-sm icon-btn" id="more-btn" aria-haspopup="true" aria-label="More actions"><span data-icon="dots"></span></button>
+              <div class="menu card" id="more-menu" hidden>
+                <button data-act="copy-md">Copy report (Markdown)</button>
+                <button data-act="rerun">Run again</button>
+                <button data-act="open-google">Open these searches in Chrome</button>
+                <button data-act="cancel">Cancel check</button>
+                <button data-act="delete">Delete check</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="run-box card" id="run-box" hidden>
+          <div class="run-line"><b id="run-text"></b><span class="muted" id="run-count"></span></div>
+          <div class="progress"><i id="run-bar" style="width:0"></i></div>
+          <div class="human" id="human" hidden>
+            <p id="human-text"></p>
+            <button class="btn btn-primary btn-sm" id="show-window">Show the search window</button>
+          </div>
+        </div>
+
+        <div class="stop-note" id="stop-note" hidden></div>
+
+        <div class="kw-tabs" id="kw-tabs" role="tablist"></div>
+        <div class="view-note" id="view-note"></div>
+        <div class="sections" id="sections"></div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="settings" class="card">
+    <form method="dialog" class="form settings-form">
+      <h2 class="display">Settings</h2>
+      <div>
+        <span class="label">Pause between searches (seconds)</span>
+        <div class="row2">
+          <label class="small muted">From <input class="field" type="number" min="1" max="60" step="1" name="gapMin"></label>
+          <label class="small muted">To <input class="field" type="number" min="1" max="90" step="1" name="gapMax"></label>
+        </div>
+        <div class="hint">A human-like pace keeps Google from asking for robot checks.</div>
+      </div>
+      <label class="check"><input type="checkbox" name="resolveLinks"> <span><b>Find hidden links</b><br><span class="muted small">Signed out, Google sends results through its own redirect. Look up where each one leads.</span></span></label>
+      <label class="check"><input type="checkbox" name="showWindow"> <span><b>Show the search window</b><br><span class="muted small">Watch the searches happen instead of keeping the window minimised.</span></span></label>
+      <div class="settings-actions">
+        <button class="btn" value="cancel">Close</button>
+        <button class="btn btn-primary" value="save" id="save-settings">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="shared/locations.js"></script>
+  <script src="shared/search.js"></script>
+  <script src="shared/report.js"></script>
+  <script src="icons.js"></script>
+  <script src="common.js"></script>
+  <script src="form.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

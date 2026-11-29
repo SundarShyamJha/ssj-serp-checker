@@ -1,0 +1,82 @@
+{
+  "$schema": "https://raw.githubusercontent.com/anthropics/mcpb/main/schemas/mcpb-manifest-v0.3.schema.json",
+  "manifest_version": "0.3",
+  "name": "sundar-serp-checker",
+  "display_name": "SSJ Serp Checker",
+  "version": "1.1.0",
+  "description": "Unbiased, location-specific Google rankings for Claude: AI Overview sources, organic results, videos, news and forums, in ranking order, with links to copy. Faster and signed out with the SSJ Serp Checker extension; works without it too.",
+  "long_description": "SSJ Serp Checker by Sundar Shyam Jha, written from scratch with no libraries. Give Claude keywords and a country (and optionally a city) and get an ordered report: AI Overview cited sources, organic results, People also ask, videos, news and forums, plus copy-ready link lists. With the free SSJ Serp Checker Chrome extension, the whole check runs in the extension's own signed-out Chrome tab and comes back in one step, with Google's hidden links looked up. Without the extension it still works: Claude opens each search in your browser and reads it with the connector's page reader. The connector never contacts Google itself and never gets around Google's robot checks; you answer those yourself.",
+  "author": {
+    "name": "Sundar Shyam Jha"
+  },
+  "icon": "icon.png",
+  "license": "MIT",
+  "keywords": [
+    "seo",
+    "serp",
+    "google",
+    "rank checker",
+    "ai overview",
+    "rank tracking",
+    "location"
+  ],
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server/index.js"
+      ]
+    }
+  },
+  "tools": [
+    {
+      "name": "run_serp_check",
+      "description": "Check Google rankings (uses the extension when connected, else the browser route)"
+    },
+    {
+      "name": "get_check_results",
+      "description": "Wait for a running check and get its report"
+    },
+    {
+      "name": "copy_links",
+      "description": "Copy ranking links to the clipboard by section"
+    },
+    {
+      "name": "extension_status",
+      "description": "Is the SSJ Serp Checker extension connected"
+    },
+    {
+      "name": "plan_serp_check",
+      "description": "Plan a check to run in the browser yourself"
+    },
+    {
+      "name": "get_page_reader_script",
+      "description": "The page reader for a Google results tab"
+    },
+    {
+      "name": "build_serp_report",
+      "description": "Ordered report with copy-ready link lists"
+    },
+    {
+      "name": "list_locations",
+      "description": "Supported countries and cities"
+    },
+    {
+      "name": "build_search_url",
+      "description": "One unbiased Google URL to open yourself"
+    }
+  ],
+  "compatibility": {
+    "platforms": [
+      "win32",
+      "darwin",
+      "linux"
+    ],
+    "runtimes": {
+      "node": ">=18.0.0"
+    }
+  },
+  "homepage": "https://github.com/SundarShyamJha/ssj-serp-checker"
+}

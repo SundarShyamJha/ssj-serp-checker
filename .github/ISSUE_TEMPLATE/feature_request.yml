@@ -1,0 +1,15 @@
+name: Feature request
+description: An idea to make SSJ Serp Checker more useful
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like it to do
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What would you use it for
+      description: The research or content task it would help with.
