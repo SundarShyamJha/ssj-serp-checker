@@ -8,9 +8,12 @@
 //   ssjReadPage('parts')  : Claude runs it with the browser's JavaScript tool. The result is
 //                           packed and handed back in numbered parts of about 800 characters,
 //                           because that tool returns at most about 1,000 characters per call.
-//   ssjReadPage('object') : the SSJ Serp Checker extension runs it in its own search tab and
-//                           gets the whole result at once, plus Google's hidden redirect links
-//                           so it can look up where they go.
+//   ssjReadPage('object') : the SSJ Serp Checker extension runs it in its search tab and gets
+//                           the whole result at once.
+//
+// Signed in, Google links every result straight to its page. Signed out, Google hides result
+// links behind its own redirect (google.com/goto). Those are filled in from what the page
+// itself carries: YouTube video ids, and the source links Google embeds for its AI Overview.
 //
 // Links come back clean (domain + path, no query strings). YouTube watch links become
 // https://youtu.be/<id>. Google scrambles its class names, so everything here keys on page
@@ -18,7 +21,7 @@
 
 async function ssjReadPage(mode) {
 
-  const VERSION = '1.1.0';
+  const VERSION = '1.3.0';
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const params = new URLSearchParams(location.search);
   const textOf = (el, max = 160) => (el ? (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, max) : '');
@@ -137,12 +140,13 @@ async function ssjReadPage(mode) {
     return total > 1 ? `${head}\n[${total - 1} more part(s): run window.__sundarSerpPart(2) up to window.__sundarSerpPart(${total})]` : head;
   };
 
+  // Google's tab codes: older numbers (udm=7) and the newer names its own tab links use (udm=vids).
   const udm = params.get('udm');
   const tbm = params.get('tbm');
-  if (udm === '7' || tbm === 'vid') out.vertical = 'videos';
-  else if (udm === '18') out.vertical = 'forums';
-  else if (tbm === 'nws') out.vertical = 'news';
-  else if (udm === '14') out.vertical = 'web';
+  if (udm === '7' || udm === 'vids' || tbm === 'vid') out.vertical = 'videos';
+  else if (udm === '18' || udm === 'forums') out.vertical = 'forums';
+  else if (tbm === 'nws' || udm === 'news') out.vertical = 'news';
+  else if (udm === '14' || udm === 'web') out.vertical = 'web';
 
   // ---------- Stop early on a bot check or consent screen ----------
   const bodyStart = textOf(document.body, 6000);
@@ -185,8 +189,8 @@ async function ssjReadPage(mode) {
     }
   };
 
-  // Google's newer encrypted result links (google.com/goto?...) appear mainly for signed-out
-  // users. They cannot be decoded on the page, so fall back to the domain Google displays.
+  // Google's newer encrypted result links (google.com/goto?...) appear for signed-out
+  // users. They cannot be decoded on the page; see resolve() for how they are filled in.
   const isHiddenLink = (href) => {
     try {
       const u = new URL(href, location.href);
@@ -207,6 +211,62 @@ async function ssjReadPage(mode) {
     }
     return '';
   };
+  // A video's own link, from the video id Google puts on its card (data-vid / data-surl).
+  const videoLink = (a) => {
+    const holders = [a, a.querySelector('[data-vid], [data-surl]')];
+    let box = a;
+    for (let i = 0; i < 6 && box.parentElement; i++) {
+      box = box.parentElement;
+      // Stop before the card that holds other results too: its id would be the wrong video.
+      if (box.querySelectorAll('a[href] h3, a[href] [role="heading"]').length > 1 || box.querySelectorAll('[data-vid]').length > 1) break;
+      holders.push(box);
+    }
+    for (const el of holders) {
+      if (!el || !el.getAttribute) continue;
+      const vid = el.getAttribute('data-vid');
+      const surl = el.getAttribute('data-surl') || '';
+      if (vid && /^[\w-]{6,20}$/.test(vid) && (!surl || /youtube\.com/.test(surl))) return { url: `https://youtu.be/${vid}`, domain: 'youtube.com' };
+      if (surl) {
+        const c = clean(surl);
+        if (c) return c;
+      }
+    }
+    return null;
+  };
+
+  // Source links Google embeds in the page for its AI Overview: ..."Site name",3,"https://...".
+  // Used only when a link is hidden, and only when it matches one embedded link and no other.
+  let embedded = null;
+  const embeddedLinks = () => {
+    if (embedded) return embedded;
+    embedded = [];
+    try {
+      const html = document.documentElement.innerHTML;
+      const re = /(?:&quot;|\\*")([^"&\\<>]{1,80})(?:&quot;|\\*"),\d{1,3},(?:&quot;|\\*")(https?:\/\/[^"&\\<>\s]{4,500})(?:&quot;|\\*")/g;
+      const seen = new Set();
+      let m;
+      while ((m = re.exec(html)) && embedded.length < 400) {
+        const c = clean(m[2]);
+        if (!c || seen.has(c.url)) continue;
+        seen.add(c.url);
+        embedded.push({ name: m[1].trim().toLowerCase(), url: c.url, domain: c.domain });
+      }
+    } catch (e) {
+      /* optional */
+    }
+    return embedded;
+  };
+  // AI Overview sources and results each use an embedded link once (the same page can be both).
+  const usedEmbedded = { ai: new Set(), page: new Set() };
+  const fromEmbedded = (test, pool) => {
+    const used = usedEmbedded[pool];
+    const hits = embeddedLinks().filter((x) => !used.has(x.url) && test(x));
+    const urls = [...new Set(hits.map((x) => x.url))];
+    if (urls.length !== 1) return null;
+    used.add(urls[0]);
+    return hits[0];
+  };
+
   // Google's own account, policy and help boilerplate (footers, AI Mode notices) is never a result.
   const NON_CONTENT_HOST = /^(policies|myactivity|myaccount|accounts|consent|ogs|takeout|families|one|payments)\.google\.[a-z.]+$/i;
   const BOILERPLATE = /^(learn more( about [\w\s]+)?|privacy( policy)?|terms( of service)?|make a legal removal request|see your search history|connected content apps|feedback|send feedback|help|settings|sign in|about this result|ai mode|dive deeper in ai mode)$/i;
@@ -218,10 +278,23 @@ async function ssjReadPage(mode) {
     if (c && NON_CONTENT_HOST.test(new URL(c.url).hostname)) return null;
     if (c) return c;
     if (isHiddenLink(a.href)) {
-      // Signed out, Google hides links behind its own redirect. Keep them: the domain shown
-      // beside the result when there is one, and the redirect so the extension can look it up.
-      // AI Overview sources show no domain at all, only the site's name.
-      return { url: '', domain: aiSource ? '' : shownDomain(a), hidden: true, href: a.href };
+      // Signed out, Google hides links behind its own redirect. Fill them in from the page
+      // where it can be done exactly; otherwise keep the domain Google shows beside the result.
+      const v = videoLink(a);
+      if (v) return v;
+      const domain = aiSource ? '' : shownDomain(a);
+      if (aiSource) {
+        const name = (a.getAttribute('aria-label') || textOf(a, 120) || '').toLowerCase();
+        const lb = a.getAttribute('aria-labelledby');
+        const lbText = lb ? textOf(document.getElementById(lb.split(' ')[0]), 120).toLowerCase() : '';
+        const label = `${name} ${lbText}`.trim();
+        const e = label ? fromEmbedded((x) => x.name.length > 2 && label.includes(x.name), 'ai') : null;
+        if (e) return { url: e.url, domain: e.domain };
+      } else if (domain) {
+        const e = fromEmbedded((x) => x.domain === domain, 'page');
+        if (e) return { url: e.url, domain: e.domain };
+      }
+      return { url: '', domain, hidden: true, href: a.href };
     }
     return null;
   };
@@ -240,10 +313,11 @@ async function ssjReadPage(mode) {
     while (!test() && Date.now() < end) await sleep(step);
   };
   if (out.vertical === 'all') {
-    await waitFor(() => document.querySelector('#rso a[href] h3'), 5000, 250);
-    await waitFor(() => findAiHead(), 8000, 500);
+    await waitFor(() => document.querySelector('#rso a[href] h3'), 8000, 200);
+    // The AI Overview can arrive a moment after the results.
+    await waitFor(() => findAiHead(), 4000, 250);
   } else {
-    await waitFor(() => document.querySelector('#rso a[href]'), 5000, 250);
+    await waitFor(() => document.querySelector('#rso a[href]'), 8000, 200);
   }
   const rso = document.querySelector('#rso') || document.querySelector('#search') || document.querySelector('#rcnt') || document.body;
 
@@ -295,7 +369,10 @@ async function ssjReadPage(mode) {
       const title = (a.getAttribute('aria-label') || textOf(a, 120) || textOf(labelEl, 120) || '').replace(/^Opens in new tab\.?\s*/i, '');
       const key = c && (c.url || (c.domain ? `hidden:${c.domain}:${title}` : `hidden:${c.href}`));
       if (!c || seen.has(key)) continue;
+      // A hidden source with no name, or the same name as a source already listed, adds nothing.
+      if (c.hidden && (!title.trim() || seen.has(`name:${title.trim().toLowerCase()}`))) continue;
       seen.add(key);
+      if (title.trim()) seen.add(`name:${title.trim().toLowerCase()}`);
       out.ai_overview.sources.push({ position: out.ai_overview.sources.length + 1, title, url: c.url, domain: c.domain, ...(c.hidden ? { link_hidden: true, href: c.href } : {}) });
     }
     if (!out.ai_overview.sources.length) out.warnings.push('AI Overview heading found but no cited links were readable yet. It may still be loading: wait 2 seconds and run the reader again.');
@@ -385,7 +462,7 @@ async function ssjReadPage(mode) {
     target.push({ position: target.length + 1, title, url: c.url, domain: c.domain, ...(c.hidden ? { link_hidden: true, href: c.href } : {}) });
   }
   if (target.some((r) => r.link_hidden)) {
-    out.warnings.push('Google hid some result links behind encrypted redirects (it does this mostly for signed-out browsers). Those rows show the domain only. The SSJ Serp Checker extension looks these up; a signed-in browser shows them directly.');
+    out.warnings.push('Google hid some result links behind encrypted redirects (it does this for browsers signed out of Google). Those rows show the domain only. Sign in to Google in this browser and run it again to get every link.');
   }
 
   if (!out.organic.length && !out.videos.length && !out.news.length && !out.forums.length && !out.ai_overview.sources.length) {

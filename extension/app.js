@@ -144,8 +144,7 @@ function paintCheck() {
   const k = c.keywords || [];
   $('c-title').textContent = k.length === 1 ? k[0] : `${k.length} keywords`;
   $('c-title').title = k.join('\n');
-  const viewLabel = c.view === 'signed_in' ? 'My Google view' : 'Clean view (signed out)';
-  $('c-meta').textContent = [c.label, viewLabel, SSJCommon.when(c.created), c.source === 'claude' ? 'Started by Claude' : null].filter(Boolean).join(' · ');
+  $('c-meta').textContent = [c.label, SSJCommon.when(c.created), c.source === 'claude' ? 'Started by Claude' : null].filter(Boolean).join(' · ');
 
   // Progress
   const done = (c.results || []).filter(Boolean).length;
@@ -197,7 +196,9 @@ function paintCheck() {
   }
   const s = summaries.find((x) => x.keyword === currentKeyword);
   const chips = [];
-  if (s.view.signedIn != null) chips.push([s.view.signedLabel.replace(/^./, (ch) => ch.toUpperCase()), s.view.signedIn === false]);
+  if (s.view.signedIn != null) chips.push([s.view.signedLabel.replace(/^./, (ch) => ch.toUpperCase()), false]);
+  const hiddenCount = Object.values(SSJReport.linkLists(s)).reduce((n, l) => n + l.filter((r) => r.hidden).length, 0);
+  if (hiddenCount) chips.push([`${hiddenCount} link${hiddenCount > 1 ? 's' : ''} hidden by Google: sign in to Google in Chrome to see them`, false]);
   if (s.view.location) chips.push([`Google location: ${s.view.location}`, true]);
   if (s.pagesRead.length) chips.push([`Read: ${s.pagesRead.join(', ')}`, false]);
   if (s.stopped) chips.push([`${s.stopped.count} page${s.stopped.count > 1 ? 's' : ''} blocked by a Google ${s.stopped.status === 'bot_check' ? 'robot check' : 'consent screen'}`, false]);
@@ -328,7 +329,7 @@ $('more-menu').addEventListener('click', async (e) => {
   } else if (act === 'open-google') {
     const urls = c.searches.filter((s) => !currentKeyword || s.keyword === currentKeyword).map((s) => s.url);
     for (const u of urls.slice(0, 6)) chrome.tabs.create({ url: u, active: false });
-    toast(`Opened ${Math.min(6, urls.length)} search(es) in new tabs`);
+    toast(`Opened ${Math.min(6, urls.length)} Google page${urls.length > 1 ? 's' : ''} in new tabs`);
   } else if (act === 'cancel') {
     await chrome.runtime.sendMessage({ type: 'cancel-check', id: c.id });
     toast('Check cancelled');
@@ -340,7 +341,7 @@ $('more-menu').addEventListener('click', async (e) => {
   $('more-menu').hidden = true;
 });
 
-$('show-window').addEventListener('click', () => chrome.runtime.sendMessage({ type: 'show-window', id: currentId }));
+$('show-window').addEventListener('click', () => chrome.runtime.sendMessage({ type: 'show-tab', id: currentId }));
 $('home').addEventListener('click', (e) => {
   e.preventDefault();
   if (location.hash) location.hash = '';
@@ -355,21 +356,20 @@ $('new-btn').addEventListener('click', () => {
 
 $('settings-btn').addEventListener('click', async () => {
   const got = await chrome.storage.local.get('ssj_settings');
-  const s = Object.assign({ gapMin: 3, gapMax: 6, showWindow: false, resolveLinks: true }, got.ssj_settings || {});
+  const s = Object.assign({ gapMin: 2, gapMax: 4, showGoogle: true }, got.ssj_settings || {});
   const f = $('settings').querySelector('form');
   f.gapMin.value = s.gapMin;
   f.gapMax.value = s.gapMax;
-  f.showWindow.checked = !!s.showWindow;
-  f.resolveLinks.checked = !!s.resolveLinks;
+  f.showGoogle.checked = s.showGoogle !== false;
   $('settings').showModal();
 });
 $('settings').addEventListener('close', async () => {
   if ($('settings').returnValue !== 'save') return;
   const f = $('settings').querySelector('form');
-  let gapMin = Math.min(60, Math.max(1, Number(f.gapMin.value) || 3));
-  let gapMax = Math.min(90, Math.max(1, Number(f.gapMax.value) || 6));
+  let gapMin = Math.min(60, Math.max(1, Number(f.gapMin.value) || 2));
+  let gapMax = Math.min(90, Math.max(1, Number(f.gapMax.value) || 4));
   if (gapMax < gapMin) [gapMin, gapMax] = [gapMax, gapMin];
-  await chrome.storage.local.set({ ssj_settings: { gapMin, gapMax, showWindow: f.showWindow.checked, resolveLinks: f.resolveLinks.checked } });
+  await chrome.storage.local.set({ ssj_settings: { gapMin, gapMax, showGoogle: f.showGoogle.checked } });
   toast('Settings saved');
 });
 

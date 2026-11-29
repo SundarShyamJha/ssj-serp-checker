@@ -14,7 +14,7 @@
     bot_check: 'Google showed a "confirm you are not a robot" check on this page.',
     consent: 'Google showed a cookie consent screen on this page.',
     aio_empty: 'An AI Overview was shown but its cited links could not be read (it may have still been loading).',
-    links_hidden: 'Google hid some result links behind its own redirect; those rows show the domain only.',
+    links_hidden: 'Google hid some result links behind its own redirect (it does this when the browser is signed out of Google); those rows show the domain only.',
     nothing_read: 'No results could be read from this page (still loading, or Google changed its layout).',
   };
 
@@ -167,8 +167,8 @@
     const locs = [...new Set(list.map((r) => r.google_location).filter(Boolean))];
     const via = [...new Set(list.map((r) => r.via || 'browser'))];
     let signed = 'not recorded';
-    if (si.length === 1 && si[0] === false) signed = 'signed out (clean view)';
-    else if (si.length === 1 && si[0] === true) signed = 'signed in to Google';
+    if (si.length === 1 && si[0] === false) signed = 'signed out of Google';
+    else if (si.length === 1 && si[0] === true) signed = 'signed in to Google, personal results off';
     else if (si.includes(true) && si.includes(false)) signed = 'mixed (some pages signed in)';
     return {
       signedIn: si.length === 1 ? si[0] : null,

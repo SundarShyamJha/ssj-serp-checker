@@ -1,4 +1,4 @@
-// SSJ Serp Checker: small helpers shared by the popup and the full view.
+// SSJ Serp Checker: small helpers shared by the side panel and the full report page.
 (function () {
   const STATUS_TEXT = {
     queued: 'Waiting',

@@ -1,4 +1,4 @@
-// SSJ Serp Checker: the "new check" form, shared by the popup and the full view.
+// SSJ Serp Checker: the "new check" form, shared by the side panel and the full view.
 /* global SSJLocations */
 (function () {
   const POPULAR = ['us', 'gb', 'in', 'ca', 'au', 'de', 'sg', 'ae'];
@@ -44,24 +44,15 @@
           </div>
           <div class="hint">${o.compact ? 'Videos, News and Forums also read that Google tab.' : 'Main results: AI Overview, organic results, People also ask and any blocks on the page. Videos, News and Forums also read that Google tab for its full ranking.'}</div>
         </div>
-        <div class="row2">
-          <div>
-            <span class="label">Depth</span>
-            <div class="seg">
-              <label><input type="radio" name="pages" value="1" checked><span>Top 10</span></label>
-              <label><input type="radio" name="pages" value="2"><span>20</span></label>
-              <label><input type="radio" name="pages" value="3"><span>30</span></label>
-            </div>
+        <div>
+          <span class="label">Depth</span>
+          <div class="seg">
+            <label><input type="radio" name="pages" value="1" checked><span>Top 10</span></label>
+            <label><input type="radio" name="pages" value="2"><span>Top 20</span></label>
+            <label><input type="radio" name="pages" value="3"><span>Top 30</span></label>
           </div>
-          <div>
-            <span class="label">View</span>
-            <div class="seg">
-              <label title="Signed out of Google, no search history: the unbiased view"><input type="radio" name="view" value="clean" checked><span>Clean</span></label>
-              <label title="Uses your Google sign-in, like your own searches"><input type="radio" name="view" value="signed_in"><span>My Google</span></label>
-            </div>
-          </div>
+          <div class="hint">Google opens in a tab next to this, set to the place you picked, with personal results switched off.</div>
         </div>
-        <div class="hint view-hint"></div>
         <div class="error" hidden></div>
         <button class="btn btn-primary btn-block" type="submit">Run check</button>
       </form>`;
@@ -71,24 +62,16 @@
     const city = form.querySelector('[name=city]');
     const list = form.querySelector('datalist');
     const errorBox = form.querySelector('.error');
-    const viewHint = form.querySelector('.view-hint');
 
     const fillCities = () => {
       const cities = SSJLocations.CITIES.filter((c) => c.country === country.value);
       list.innerHTML = cities.map((c) => `<option value="${esc(c.city)}"></option>`).join('');
       city.placeholder = 'Whole country';
     };
-    const fillViewHint = () => {
-      const v = form.querySelector('[name=view]:checked').value;
-      viewHint.textContent = v === 'clean'
-        ? 'Clean: Google loads inside the extension, signed out, the way SERP simulators show it.'
-        : 'My Google: uses your Google sign-in, so results can follow your own history.';
-    };
     country.addEventListener('change', () => {
       city.value = '';
       fillCities();
     });
-    form.querySelectorAll('[name=view]').forEach((r) => r.addEventListener('change', fillViewHint));
 
     const values = () => ({
       keywords: form.keywords.value.split('\n').map((k) => k.trim()).filter(Boolean),
@@ -96,7 +79,6 @@
       city: city.value.trim(),
       sections: [...form.querySelectorAll('[name=sec]:checked')].map((x) => x.value),
       pages: Number(form.querySelector('[name=pages]:checked').value),
-      view: form.querySelector('[name=view]:checked').value,
     });
     const setValues = (v) => {
       if (!v) return;
@@ -105,9 +87,7 @@
       if (v.city) city.value = v.city;
       if (Array.isArray(v.sections)) form.querySelectorAll('[name=sec]').forEach((x) => (x.checked = v.sections.includes(x.value)));
       if (v.pages) form.querySelectorAll('[name=pages]').forEach((x) => (x.checked = Number(x.value) === Number(v.pages)));
-      if (v.view) form.querySelectorAll('[name=view]').forEach((x) => (x.checked = x.value === v.view));
       if (Array.isArray(v.keywords) && v.keywords.length) form.keywords.value = v.keywords.join('\n');
-      fillViewHint();
     };
     const showError = (msg) => {
       errorBox.textContent = msg || '';
@@ -125,7 +105,13 @@
       btn.disabled = true;
       btn.textContent = 'Starting...';
       chrome.storage.local.set({ [FORM_KEY]: Object.assign({}, v, { keywords: [] }) });
-      const res = await chrome.runtime.sendMessage({ type: 'start-check', input: v });
+      let windowId = null;
+      try {
+        windowId = (await chrome.windows.getCurrent()).id;
+      } catch (err) {
+        /* fine: the last window used */
+      }
+      const res = await chrome.runtime.sendMessage({ type: 'start-check', input: v, windowId });
       btn.disabled = false;
       btn.textContent = 'Run check';
       if (!res || res.error) return showError((res && res.error) || 'Could not start the check.');
@@ -137,7 +123,6 @@
     if (window.SSJIcons) form.querySelectorAll('.toggle [data-icon]').forEach((el) => el.insertAdjacentHTML('afterbegin', window.SSJIcons[el.dataset.icon] || ''));
     country.value = 'us';
     fillCities();
-    fillViewHint();
     chrome.storage.local.get(FORM_KEY).then((got) => setValues(got[FORM_KEY]));
     return { values, setValues, focus: () => form.keywords.focus() };
   }

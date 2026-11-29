@@ -121,6 +121,11 @@ const t = async (name, fn) => {
     assert.strictEqual(r.run.vertical, 'forums');
     assert.deepStrictEqual(r.run.forums.map((f) => f.title), ['Thread one', 'Question two']);
   });
+  await t('forums tab with Google\'s new tab code (udm=forums)', async () => {
+    const html = `<html><body><div id="rso"><a href="https://www.reddit.com/r/a/1/"><div role="heading">Thread one</div></a></div></body></html>`;
+    const r = await runReader(html, 'https://www.google.com/search?q=x&gl=us&hl=en&udm=forums');
+    assert.strictEqual(r.run.vertical, 'forums');
+  });
   await t('empty page reports nothing_read', async () => {
     const r = await runReader('<html><body><div id="rso"></div></body></html>', 'https://www.google.com/search?q=x&gl=us&hl=en&udm=7');
     assert.strictEqual(r.run.status, 'nothing_read');
@@ -169,6 +174,41 @@ const t = async (name, fn) => {
         const rep = S.buildReport({ results: [r2.packed], sections: ['ai_overview'] });
         assert.ok(rep.includes('| 1 | WP Hive | Link hidden by Google |'), rep);
       });
+    }
+    {
+      // Signed out, Google's own page still carries what the hidden links point to.
+      const html3 = `<!doctype html><html><body><div id="search">
+        <div><div role="heading" aria-level="2">AI Overview</div>
+          <p><a href="https://www.google.com/goto?url=CAES1&gsessionid=x" aria-label="Best rank trackers - Zapier"></a>
+          <a href="https://www.google.com/goto?url=CAES2&gsessionid=x" aria-label="Semrush"></a></p></div>
+        <div id="rso">
+          <div class="g"><div><a href="https://www.google.com/goto?url=CAES3&gsessionid=x"><h3>OneLittleWeb list</h3></a><cite>https://onelittleweb.com › Top Tools</cite></div></div>
+          <div class="g"><div><a href="https://www.google.com/goto?url=CAES4&gsessionid=x"><h3>Unknown page</h3></a><cite>https://nowhere.example › page</cite></div></div>
+        </div></div>
+        <script type="application/json">["x",[&quot;Zapier&quot;,3,&quot;https://zapier.com/blog/best-rank-tracker/&quot;,null],["Semrush",3,"https://www.semrush.com/a/"],["Semrush",3,"https://www.semrush.com/b/"],["OneLittleWeb",3,"https://onelittleweb.com/top-tools/best-rank-tracking-tools/"]]</script>
+        </body></html>`;
+      const dom3 = new JSDOM(html3, { url: 'https://www.google.com/search?q=best+rank+tracking+tools&gl=us&hl=en', runScripts: 'outside-only' });
+      dom3.window.TextDecoder = require('util').TextDecoder;
+      dom3.window.eval(`${CORE}\nwindow.__o = ssjReadPage('object');`);
+      const r3 = await dom3.window.__o;
+      await t('a hidden AI Overview source is filled in from the link Google embeds for it', () => assert.strictEqual(r3.packed.ais[0][1], 'https://zapier.com/blog/best-rank-tracker/'));
+      await t('a source name that matches two embedded links stays hidden (never a guess)', () => assert.strictEqual(r3.packed.ais[1][1], '~'));
+      await t('a hidden organic link is filled in when exactly one embedded link has its domain', () => assert.strictEqual(r3.packed.o[0][1], 'https://onelittleweb.com/top-tools/best-rank-tracking-tools/'));
+      await t('a hidden organic link with no embedded match keeps the domain', () => assert.strictEqual(r3.packed.o[1][1], '~nowhere.example'));
+    }
+    {
+      // Google's videos tab, signed out: each card carries its YouTube id.
+      const vids = `<!doctype html><html><body><div id="rso">
+        <div class="v"><div data-surl="https://www.youtube.com/watch?v=sgcz3FYtjk0" data-vid="sgcz3FYtjk0"><a href="https://www.google.com/goto?url=CAESv1&gsessionid=x"><div role="heading">First video</div></a></div><cite>YouTube</cite></div>
+        <div class="v"><a href="https://www.google.com/goto?url=CAESv2&gsessionid=x"><div role="heading">Second video</div><div data-vid="vvT8k2cGcw4" data-surl="https://www.youtube.com/watch?v=vvT8k2cGcw4"></div></a></div>
+        </div></body></html>`;
+      const dom4 = new JSDOM(vids, { url: 'https://www.google.com/search?q=rank+tracker&gl=us&hl=en&udm=vids', runScripts: 'outside-only' });
+      dom4.window.TextDecoder = require('util').TextDecoder;
+      dom4.window.eval(`${CORE}\nwindow.__o = ssjReadPage('object');`);
+      const r4 = await dom4.window.__o;
+      await t('Google\'s new tab code udm=vids is read as the videos tab', () => assert.strictEqual(r4.packed.t, 'videos'));
+      await t('hidden video links come back as YouTube links from the video id', () => assert.strictEqual(JSON.stringify(r4.packed.vi.map((x) => x[1])), JSON.stringify(['https://youtu.be/sgcz3FYtjk0', 'https://youtu.be/vvT8k2cGcw4'])));
+      await t('nothing is left hidden on the videos tab', () => assert.strictEqual(r4.hidden.length, 0));
     }
     await t('report side keeps signed-out and location fields', () => {
       assert.strictEqual(run.signed_in, false);

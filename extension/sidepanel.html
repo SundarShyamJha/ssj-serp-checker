@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SSJ Serp Checker</title>
+  <link rel="stylesheet" href="ui.css">
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <header class="sp-top">
+    <div class="brand"><span class="mark">SJ</span><span class="brand-name">SSJ Serp</span></div>
+    <div class="sp-top-right">
+      <span class="status" id="status" title=""><span class="dot"></span><span id="status-text">Standalone</span></span>
+      <button class="icon-btn" id="expand" title="Open the full report page" aria-label="Open the full report page"><span data-icon="expand"></span></button>
+    </div>
+  </header>
+
+  <!-- New check -->
+  <section id="new-view" class="sp-pad">
+    <div id="form"></div>
+    <div class="recent" id="recent" hidden>
+      <h2 class="display">Recent checks</h2>
+      <div class="items" id="recent-list"></div>
+    </div>
+  </section>
+
+  <!-- One check -->
+  <section id="check-view" hidden>
+    <div class="sp-bar">
+      <button class="back" id="back" aria-label="New check"><span data-icon="back"></span>New check</button>
+      <button class="link-btn" id="show-tab" hidden>Show the Google tab</button>
+    </div>
+    <div class="sp-pad sp-head">
+      <h1 class="display" id="c-title"></h1>
+      <div class="meta" id="c-meta"></div>
+      <div class="run" id="run" hidden>
+        <div class="run-line"><b id="run-text"></b><span class="muted" id="run-count"></span></div>
+        <div class="progress"><i id="run-bar" style="width:0"></i></div>
+        <div class="human" id="human" hidden>
+          <p id="human-text"></p>
+          <button class="btn btn-primary btn-sm" id="human-btn">Show the Google tab</button>
+        </div>
+      </div>
+      <div class="stop-note" id="stop-note" hidden></div>
+      <div class="kw-tabs" id="kw-tabs" role="tablist"></div>
+      <div class="actions">
+        <button class="btn btn-primary btn-sm" id="copy-all"><span data-icon="copy"></span>Copy all links</button>
+        <button class="btn btn-sm" id="open-full"><span data-icon="expand"></span>Expand</button>
+      </div>
+      <div class="chips" id="chips"></div>
+      <nav class="jump" id="jump"></nav>
+    </div>
+    <div id="sections" class="sp-sections"></div>
+  </section>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="shared/locations.js"></script>
+  <script src="shared/search.js"></script>
+  <script src="shared/report.js"></script>
+  <script src="icons.js"></script>
+  <script src="common.js"></script>
+  <script src="form.js"></script>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

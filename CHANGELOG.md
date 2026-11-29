@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.3.0 (29 November 2026)
+
+**Fixed**
+
+- Most links came back as "link hidden by Google". The extension read Google signed out in a hidden frame, where Google sends every result through its own redirect, and that redirect stops on a "Verifying your request" page, so the lookup could never finish. Searches now run in your own Chrome session with personal results off, where Google links every result straight to its page: AI Overview sources, organic results, videos, news and forums all come back with their real links.
+- Checks Claude started could come back empty ("No results could be read"). The hidden frame in a minimised window sometimes never handed the page to the reader. Searches now run in a normal tab, and the reader waits until the tab shows that exact search before it reads.
+- Google's new tab codes (`udm=vids`, `udm=forums`, `udm=web`) are recognised.
+
+**New**
+
+- Side panel. Click the extension's icon and it opens beside the page. Run a check there and Google opens in the tab next to it; the panel lists every section the way Google shows it (site, address, title), with a copy button on every link, Copy per section, Copy all links, a Google button per section to show that tab of the search, and Expand for the full report page.
+- One window. Checks you start open Google in a tab of your window (reused for the next check). Checks Claude starts run in a background tab that closes when done. No extra windows.
+- Signed out of Google, video links are filled in from the YouTube ids on the page, and AI Overview sources from the links Google embeds in it. Anything still hidden is flagged with a note to sign in.
+- Faster: 2 to 4 seconds between pages by default, and the reader starts as soon as the results are on the page.
+
+**Changed**
+
+- The Clean (embedded, signed-out) view is gone, with the `cookies`, `declarativeNetRequest`, `webNavigation` and `webRequest` permissions it needed. New permission: `sidePanel`.
+- Closing the Google tab during a check stops it cleanly and keeps the pages already read.
+
 ## 1.2.1 (29 November 2026)
 
 **Fixed**
