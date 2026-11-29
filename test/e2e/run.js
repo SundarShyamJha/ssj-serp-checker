@@ -101,14 +101,15 @@ function connector(env) {
   const extId = sw.url().split('/')[2];
   console.log(`extension loaded: ${extId}`);
 
-  // The browser is "signed in to Google", with history cookies the clean view must not send.
+  // The browser is signed in to Google, the way most people use Chrome.
   const setup = await ctx.newPage();
   await setup.goto('https://www.google.com/__setup');
   await setup.close();
 
   const app = await ctx.newPage();
   await app.goto(`chrome-extension://${extId}/app.html`);
-  await app.evaluate(() => chrome.storage.local.set({ ssj_settings: { gapMin: 1, gapMax: 1, showWindow: false, resolveLinks: true } }));
+  await app.evaluate(() => chrome.storage.local.set({ ssj_settings: { gapMin: 1, gapMax: 1, showGoogle: true } }));
+  const appWindow = await app.evaluate(async () => (await chrome.windows.getCurrent()).id);
 
   const getCheck = (id) => app.evaluate(async (cid) => ((await chrome.storage.local.get('ssj_checks')).ssj_checks || []).find((c) => c.id === cid), id);
   const waitStatus = async (id, statuses, ms = 120000) => {
@@ -116,31 +117,35 @@ function connector(env) {
     while (Date.now() < end) {
       const c = await getCheck(id);
       if (c && statuses.includes(c.status)) return c;
-      await sleep(500);
+      await sleep(400);
     }
     const c = await getCheck(id);
     throw new Error(`check ${id} stuck in ${c && c.status}: ${c && c.message}`);
   };
   const startCheck = async (input) => {
-    const r = await app.evaluate((inp) => chrome.runtime.sendMessage({ type: 'start-check', input: inp }), input);
+    const r = await app.evaluate(({ inp, win }) => chrome.runtime.sendMessage({ type: 'start-check', input: inp, windowId: win }), { inp: input, win: appWindow });
     if (!r || !r.id) throw new Error(`start failed: ${JSON.stringify(r)}`);
     return r.id;
   };
+  const windowsNow = () => app.evaluate(async () => (await chrome.windows.getAll({ populate: true })).map((w) => ({ id: w.id, tabs: w.tabs.map((t) => t.url || t.pendingUrl) })));
+  const windowsBefore = (await windowsNow()).length;
 
-  console.log('Clean view, standalone');
+  console.log('Signed in: every link, Google beside the panel');
   const mark1 = mock.log.length;
-  const id1 = await startCheck({ keywords: ['best rank checker'], country: 'us', sections: ['all', 'forums', 'videos'], pages: 1, view: 'clean' });
+  const t0 = Date.now();
+  const id1 = await startCheck({ keywords: ['best rank checker'], country: 'us', sections: ['all', 'forums', 'videos'], pages: 1 });
   const c1 = await waitStatus(id1, ['done', 'stopped', 'failed']);
+  const took = Date.now() - t0;
   const s1 = R.summarise(c1.results.filter(Boolean), { sections: c1.sections })[0];
   const searchReqs = mock.log.slice(mark1).filter((l) => l.path === '/search');
-  const gotoReqs = mock.log.slice(mark1).filter((l) => l.path === '/goto');
 
   await t('check finishes', () => assert.strictEqual(c1.status, 'done', c1.message));
-  await t('organic results in order, hidden links found', () => {
+  await t(`three Google pages read quickly (${(took / 1000).toFixed(1)} s)`, () => assert.ok(took < 25000, `${took} ms`));
+  await t('organic results in order, every one with its real link', () => {
     assert.deepStrictEqual(s1.organic.map((r) => r.url), require('./mock-google').ORGANIC.map(([, u]) => u));
+    assert.ok(s1.organic.every((r) => !r.link_hidden));
   });
-  await t('no row is left as domain only', () => assert.ok(s1.organic.every((r) => r.url && !r.link_hidden)));
-  await t('AI Overview loaded late and its sources are read', () => {
+  await t('AI Overview loaded late and every source has its link', () => {
     assert.deepStrictEqual(s1.ai.sources.map((r) => r.url), ['https://zapier.com/blog/best-rank-tracker/', 'https://youtu.be/abc123XYZ00', 'https://ahrefs.com/rank-tracker', 'https://www.semrush.com/position-tracking/']);
     assert.deepStrictEqual(s1.ai.sources.slice(2).map((r) => r.title), ['Ahrefs', 'Semrush']);
   });
@@ -151,82 +156,108 @@ function connector(env) {
   });
   await t('videos tab read, YouTube links shortened', () => assert.deepStrictEqual(s1.videos.tab.map((r) => r.url), ['https://youtu.be/vid000001', 'https://youtu.be/vid000002']));
   await t('People also ask read', () => assert.deepStrictEqual(s1.paa, ['What is the best free rank checker?', 'How do I check my Google ranking?']));
-  await t('report says signed out, location United States, via extension', () => {
-    assert.strictEqual(s1.view.signedIn, false);
+  await t('report says signed in, location United States, via extension', () => {
+    assert.strictEqual(s1.view.signedIn, true);
     assert.strictEqual(s1.view.location, 'United States');
     assert.strictEqual(s1.view.via, 'extension');
   });
-  await t('clean view loads Google embedded, the way SERP simulators do', () => {
-    assert.ok(searchReqs.length >= 3, `only ${searchReqs.length} searches logged`);
+  await t('Google is searched as a normal page in a tab, personal results off, location set', () => {
+    assert.strictEqual(searchReqs.length, 3 + 1, searchReqs.map((r) => r.query).join(' | '));
     for (const r of searchReqs) {
-      assert.match(r.query, /[?&]igu=1/);
-      assert.strictEqual(r.dest, 'iframe');
+      assert.strictEqual(r.dest, 'document');
+      assert.match(r.query, /[?&]pws=0/);
+      assert.match(r.query, /[?&]uule=w\+/);
+      assert.ok(!/[?&]igu=1/.test(r.query));
+      assert.strictEqual(r.cookies.SID, 'secret-sid');
     }
   });
-  await t('clean view sends no sign-in cookie to Google', () => {
-    for (const r of searchReqs) assert.ok(!r.cookies.SID, `SID sent on ${r.query}`);
-  });
-  await t('clean view sends the cookies a third-party frame gets, so Google sees a normal browser', () => {
-    for (const r of searchReqs) {
-      assert.strictEqual(r.cookies.NID, 'my-own-nid', JSON.stringify(r.cookies));
-      assert.strictEqual(r.cookies['__Secure-3PSID'], 'third-party-id');
-      assert.strictEqual(r.cookies.AEC, 'aec-keep');
-      assert.strictEqual(r.cookies.SOCS, 'socs-keep');
-    }
-  });
+  await t('no hidden-link lookups were needed', () => assert.strictEqual(mock.log.slice(mark1).filter((l) => l.path === '/goto').length, 0));
   await t('keyword, tab and page come from the plan', () => {
     assert.deepStrictEqual(c1.results.map((r) => [r.k, r.t]), [['best rank checker', 'all'], ['best rank checker', 'videos'], ['best rank checker', 'forums']]);
   });
-  await t('hidden link lookups are signed out too', () => {
-    assert.ok(gotoReqs.length >= 6, `${gotoReqs.length} lookups`);
-    for (const r of gotoReqs) assert.ok(!r.cookies.SID && !r.cookies.NID, 'identity cookie sent on a lookup');
+  await t('no extra window: Google opened as a tab in your window', async () => {
+    const wins = await windowsNow();
+    assert.strictEqual(wins.length, windowsBefore, JSON.stringify(wins));
+    const mine = wins.find((w) => w.id === appWindow);
+    assert.ok(mine.tabs.some((u) => /^https:\/\/www\.google\.com\/search\?q=best\+rank\+checker/.test(u)), JSON.stringify(mine.tabs));
   });
-  await t('your Google cookies are untouched (Google could not write over them)', async () => {
-    const cookies = await ctx.cookies('https://www.google.com');
-    assert.strictEqual((cookies.find((c) => c.name === 'SID') || {}).value, 'secret-sid');
-    assert.strictEqual((cookies.find((c) => c.name === 'NID') || {}).value, 'my-own-nid');
-  });
-  await t('the frame rule is removed after the check', async () => {
-    assert.strictEqual((await app.evaluate(() => chrome.declarativeNetRequest.getSessionRules())).length, 0);
-  });
-  await t('search window closed after the check', async () => {
-    await sleep(500);
-    const open = ctx.pages().filter((p) => p.url().includes('google.com') || p.url().includes('worker.html') || p.url().includes('frame.html'));
-    assert.strictEqual(open.length, 0, open.map((p) => p.url()).join(', '));
+  await t('the Google tab is left on the main results page, beside the panel', async () => {
+    const tabs = await app.evaluate(async () => (await chrome.tabs.query({})).map((t) => t.url || ''));
+    const g = tabs.filter((u) => u.includes('google.com/search'));
+    assert.strictEqual(g.length, 1, g.join(', '));
+    assert.ok(!/udm=|tbm=/.test(g[0]), g[0]);
   });
 
-  console.log('My Google view');
-  const id2 = await startCheck({ keywords: ['best rank checker'], country: 'us', sections: ['organic'], pages: 1, view: 'signed_in' });
+  console.log('A second check reuses the same Google tab');
+  const id1b = await startCheck({ keywords: ['serp checker'], country: 'gb', sections: ['organic'], pages: 1 });
+  const c1b = await waitStatus(id1b, ['done', 'stopped', 'failed']);
+  await t('second check finishes in the same tab', async () => {
+    assert.strictEqual(c1b.status, 'done');
+    assert.strictEqual(c1b.tabId, c1.tabId);
+    const g = (await app.evaluate(async () => (await chrome.tabs.query({})).map((t) => t.url || ''))).filter((u) => u.includes('google.com/search'));
+    assert.strictEqual(g.length, 1);
+    assert.match(g[0], /q=serp\+checker/);
+  });
+
+  console.log('Signed out: Google hides links; what the page carries fills them in');
+  const so = await ctx.newPage();
+  await so.goto('https://www.google.com/__signout');
+  await so.close();
+  const id2 = await startCheck({ keywords: ['best rank checker'], country: 'us', sections: ['all', 'videos'], pages: 1 });
   const c2 = await waitStatus(id2, ['done', 'stopped', 'failed']);
   const s2 = R.summarise(c2.results.filter(Boolean), { sections: c2.sections })[0];
-  await t('signed-in view is reported as signed in', () => assert.strictEqual(s2.view.signedIn, true));
-  await t('signed-in view gets direct links', () => assert.strictEqual(s2.organic[0].url, 'https://zapier.com/blog/best-rank-tracker/'));
+  await t('signed-out check is reported as signed out', () => assert.strictEqual(s2.view.signedIn, false));
+  await t('video links come from the YouTube ids on the page', () => assert.deepStrictEqual(s2.videos.tab.map((r) => r.url), ['https://youtu.be/vid000001', 'https://youtu.be/vid000002']));
+  await t('AI Overview sources come from the links Google embeds', () => {
+    assert.deepStrictEqual(s2.ai.sources.map((r) => r.url), ['https://zapier.com/blog/best-rank-tracker/', 'https://youtu.be/abc123XYZ00', 'https://ahrefs.com/rank-tracker', 'https://www.semrush.com/position-tracking/']);
+  });
+  await t('an organic result with one matching embedded link gets it; the rest show the domain', () => {
+    assert.strictEqual(s2.organic[2].url, 'https://onelittleweb.com/best-rank-tracker/');
+    assert.ok(s2.organic.filter((r) => r.link_hidden).length >= 4);
+    assert.strictEqual(s2.organic[0].domain, 'zapier.com');
+  });
+  const si = await ctx.newPage();
+  await si.goto('https://www.google.com/__setup');
+  await si.close();
 
   console.log('Robot check: the user answers it, the check carries on');
   const mark3 = mock.log.length;
-  const id3 = await startCheck({ keywords: ['robotcheck rank tool'], country: 'gb', city: 'London', sections: ['organic'], pages: 1, view: 'clean' });
+  const id3 = await startCheck({ keywords: ['robotcheck rank tool'], country: 'gb', city: 'London', sections: ['organic'], pages: 1 });
   await waitStatus(id3, ['waiting_human'], 60000);
   await t('waiting check says what the user must do', async () => assert.match((await getCheck(id3)).message, /confirm you are a person/));
   let sorry = null;
   for (let i = 0; i < 30 && !sorry; i++) {
-    for (const p of ctx.pages()) {
-      const f = p.frames().find((fr) => fr.url().includes('/sorry/'));
-      if (f) sorry = f;
-    }
+    sorry = ctx.pages().find((p) => p.url().includes('/sorry/'));
     if (!sorry) await sleep(300);
   }
-  await t('the search window shows the robot check', () => assert.ok(sorry, 'no sorry page found'));
+  await t('the Google tab shows the robot check', () => assert.ok(sorry, 'no sorry page found'));
   if (sorry) await sorry.click('#solve');
   const c3 = await waitStatus(id3, ['done', 'stopped', 'failed'], 60000);
-  // While the user answers, their normal cookies are used (so Google remembers the answer);
-  // the page the extension then reads must be clean again.
   const after = mock.log.slice(mark3).filter((l) => l.path === '/search' && l.cookies.GOOGLE_ABUSE_EXEMPTION).slice(-1);
   await t('check finishes after the user answers', () => assert.strictEqual(c3.status, 'done'));
   await t('the search is read again after the user answers', () => {
     assert.ok(after.length >= 1, 'search never retried with the pass');
-    assert.ok(c3.results[0] && c3.results[0].s === 'ok' && c3.results[0].k === 'robotcheck rank tool');
+    assert.ok(c3.results[0] && c3.results[0].s === 'ok' && c3.results[0].k === 'robotcheck rank tool' && c3.results[0].o.length === 6);
   });
   await t('city location is in the search', () => assert.ok(c3.searches[0].url.includes('uule=w+')));
+
+  console.log('Closing the Google tab stops the check cleanly');
+  await app.evaluate(() => chrome.storage.local.set({ ssj_settings: { gapMin: 4, gapMax: 4, showGoogle: true } }));
+  const id4 = await startCheck({ keywords: ['tab closed test'], country: 'us', sections: ['all', 'news'], pages: 1 });
+  for (let i = 0; i < 60; i++) {
+    const c = await getCheck(id4);
+    if (c && c.results.filter(Boolean).length >= 1) break;
+    await sleep(250);
+  }
+  const c4tab = (await getCheck(id4)).tabId;
+  await app.evaluate((tid) => chrome.tabs.remove(tid), c4tab);
+  const c4 = await waitStatus(id4, ['done', 'stopped', 'failed'], 30000);
+  await t('a closed tab stops the check with a clear note, keeping what was read', () => {
+    assert.strictEqual(c4.status, 'stopped');
+    assert.match(c4.message, /Google tab was closed/);
+    assert.ok(c4.results[0]);
+  });
+  await app.evaluate(() => chrome.storage.local.set({ ssj_settings: { gapMin: 1, gapMax: 1, showGoogle: true } }));
 
   console.log('Connector and extension together');
   const conn = connector({ SSJ_PORTS: '47615', SSJ_WAIT_MS: '60000' });
@@ -243,6 +274,12 @@ function connector(env) {
     assert.ok(b && b.connected);
   });
   const run = await conn.tool('run_serp_check', { keywords: ['best rank checker'], country: 'United States', sections: ['all', 'videos'] }, 120000);
+  await t('Claude\'s check ran in a background tab that closed afterwards, no extra window', async () => {
+    const wins = await windowsNow();
+    assert.strictEqual(wins.length, windowsBefore);
+    const left = wins.flatMap((w) => w.tabs).filter((u) => /google\.com\/search\?q=best\+rank\+checker&gl=us.*udm=7/.test(u));
+    assert.strictEqual(left.length, 0, left.join(', '));
+  });
   await t('run_serp_check returns the finished report', () => {
     assert.ok(!run.isError, run.text);
     assert.match(run.text, /through the SSJ Serp Checker extension/);
@@ -253,7 +290,7 @@ function connector(env) {
     assert.match(run.text, /### Links to copy/);
     assert.match(run.text, /\*\*Videos\*\* \(2\)\n```text\nhttps:\/\/youtu\.be\/vid000001/);
   });
-  await t('report says signed out and the location Google used', () => assert.match(run.text, /View: signed out \(clean view\).*Location Google used: United States/s));
+  await t('report says signed in, personal results off, and the location Google used', () => assert.match(run.text, /View: signed in to Google, personal results off.*Location Google used: United States/s));
   const copied = await conn.tool('copy_links', { sections: ['forums'] });
   await t('copy_links returns the forum links', () => {
     assert.match(copied.text, /Forums and discussions\*\* \(2\)/);
@@ -309,20 +346,51 @@ function connector(env) {
   console.log('Screens');
   await app.goto(`chrome-extension://${extId}/app.html#check=${id1}`);
   await sleep(800);
-  await app.screenshot({ path: path.join(SHOTS, 'app-results-light.png'), fullPage: true });
-  await app.emulateMedia({ colorScheme: 'dark' });
-  await sleep(300);
-  await app.screenshot({ path: path.join(SHOTS, 'app-results-dark.png'), fullPage: true });
-  await app.emulateMedia({ colorScheme: 'light' });
+  await app.screenshot({ path: path.join(SHOTS, 'app-results.png'), fullPage: true });
   await app.goto(`chrome-extension://${extId}/app.html`);
   await sleep(500);
   await app.screenshot({ path: path.join(SHOTS, 'app-new.png') });
-  const pop = await ctx.newPage();
-  await pop.setViewportSize({ width: 372, height: 640 });
-  await pop.goto(`chrome-extension://${extId}/popup.html`);
-  await sleep(600);
-  await pop.screenshot({ path: path.join(SHOTS, 'popup.png'), fullPage: true });
-  await t('copy buttons copy a section', async () => {
+  const panel = await ctx.newPage();
+  await panel.setViewportSize({ width: 400, height: 900 });
+  await panel.goto(`chrome-extension://${extId}/sidepanel.html`);
+  await sleep(700);
+  await panel.screenshot({ path: path.join(SHOTS, 'panel-new.png'), fullPage: true });
+  await t('side panel opens a past check and lists every section Google-style', async () => {
+    await panel.click('#recent-list .item:nth-child(5)').catch(() => {});
+    await panel.evaluate((cid) => window.showCheck(cid), id1).catch(() => {});
+    await sleep(500);
+    const rows = await panel.$$eval('#sec-all .g-row', (els) => els.length);
+    assert.strictEqual(rows, 6);
+    assert.strictEqual(await panel.$$eval('#sec-ai_overview a.g-title', (els) => els.length), 4);
+    assert.strictEqual(await panel.$$eval('#sec-videos a.g-title', (els) => els.length), 2);
+    assert.strictEqual(await panel.$$eval('.g-hidden', (els) => els.length), 0);
+  });
+  await panel.screenshot({ path: path.join(SHOTS, 'panel-results.png'), fullPage: true });
+  await panel.setViewportSize({ width: 400, height: 760 });
+  await panel.screenshot({ path: path.join(SHOTS, 'panel-results-top.png') });
+  await t('side panel copies one link, a section, and everything', async () => {
+    await panel.evaluate(() => {
+      navigator.clipboard.writeText = (t) => {
+        window.__copied = t;
+        return Promise.resolve();
+      };
+    });
+    await panel.click('#sec-all .copy-one');
+    assert.strictEqual(await panel.evaluate(() => window.__copied), 'https://zapier.com/blog/best-rank-tracker/');
+    await panel.click('#sec-videos [data-copy-sec="videos"]');
+    assert.strictEqual(await panel.evaluate(() => window.__copied), 'https://youtu.be/vid000001\nhttps://youtu.be/vid000002');
+    await panel.click('#copy-all');
+    const all = await panel.evaluate(() => window.__copied);
+    assert.match(all, /AI Overview sources\nhttps:\/\/zapier\.com/);
+    assert.match(all, /Forums and discussions\n/);
+  });
+  await t('side panel "Google" button shows that tab of the search beside the panel', async () => {
+    await panel.click('#sec-videos [data-google="videos"]');
+    await sleep(800);
+    const g = (await app.evaluate(async () => (await chrome.tabs.query({})).map((t) => t.url || ''))).filter((u) => u.includes('google.com/search'));
+    assert.ok(g.some((u) => /q=best\+rank\+checker.*udm=7/.test(u)), g.join(', '));
+  });
+  await t('copy buttons on the full page copy a section', async () => {
     await app.goto(`chrome-extension://${extId}/app.html#check=${id1}`);
     await sleep(600);
     await app.evaluate(() => {

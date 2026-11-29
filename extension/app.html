@@ -32,9 +32,9 @@
         <div class="new-grid">
           <div class="new-intro">
             <h1 class="display hero">Check Google rankings anywhere</h1>
-            <p class="lead">See what ranks for a keyword in any country or city, signed out of Google, with every link in order: AI Overview sources, organic results, videos, news and forums.</p>
+            <p class="lead">See what ranks for a keyword in any country or city, with every link in order: AI Overview sources, organic results, videos, news and forums. Tip: click the extension's icon to work from the side panel, right next to Google.</p>
             <ul class="facts">
-              <li><span class="tile lav" data-icon="shield"></span><div><b>Unbiased</b><span>Your search tab is signed out of Google and sends no search history.</span></div></li>
+              <li><span class="tile lav" data-icon="shield"></span><div><b>Every link</b><span>Searches run in your own Chrome with personal results switched off, so every result comes with its real link.</span></div></li>
               <li><span class="tile green" data-icon="globe"></span><div><b>Any location</b><span>48 countries and any city, set the way Google's own location tools do it.</span></div></li>
               <li><span class="tile lime" data-icon="sparkle"></span><div><b>Works with Claude</b><span>With the SSJ Serp Checker connector, Claude runs checks here for you.</span></div></li>
             </ul>
@@ -46,7 +46,7 @@
         <ol class="steps">
           <li><span class="num display">01</span><b>Pick keywords</b><span>Up to 20 at a time, typed the way people search.</span></li>
           <li class="tint"><span class="num display">02</span><b>Set the place</b><span>A country, and a city if you need one. Google treats the search as coming from there.</span></li>
-          <li><span class="num display">03</span><b>Search signed out</b><span>A minimised window searches with no sign-in or history, one page at a time.</span></li>
+          <li><span class="num display">03</span><b>Google opens beside you</b><span>A tab in your window shows each results page as it is read, one page at a time.</span></li>
           <li class="tint"><span class="num display">04</span><b>Read every section</b><span>AI Overview, organic, People also ask, videos, news and forums, in order.</span></li>
           <li><span class="num display">05</span><b>Copy and export</b><span>Copy any section's links, every link at once, or export a CSV.</span></li>
         </ol>
@@ -80,7 +80,7 @@
           <div class="progress"><i id="run-bar" style="width:0"></i></div>
           <div class="human" id="human" hidden>
             <p id="human-text"></p>
-            <button class="btn btn-primary btn-sm" id="show-window">Show the search window</button>
+            <button class="btn btn-primary btn-sm" id="show-window">Show the Google tab</button>
           </div>
         </div>
 
@@ -104,8 +104,7 @@
         </div>
         <div class="hint">A human-like pace keeps Google from asking for robot checks.</div>
       </div>
-      <label class="check"><input type="checkbox" name="resolveLinks"> <span><b>Find hidden links</b><br><span class="muted small">Signed out, Google sends results through its own redirect. Look up where each one leads.</span></span></label>
-      <label class="check"><input type="checkbox" name="showWindow"> <span><b>Show the search window</b><br><span class="muted small">Watch the searches happen instead of keeping the window minimised.</span></span></label>
+      <label class="check"><input type="checkbox" name="showGoogle"> <span><b>Show Google while checking</b><br><span class="muted small">Checks you start open Google in a tab beside you and stay on the main results page. Off: the tab opens in the background.</span></span></label>
       <div class="settings-actions">
         <button class="btn" value="cancel">Close</button>
         <button class="btn btn-primary" value="save" id="save-settings">Save</button>

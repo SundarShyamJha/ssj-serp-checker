@@ -2,7 +2,7 @@
 //
 // The connector opens a small web server on this computer only (127.0.0.1, never the
 // network). The extension finds it, asks for work ("long polling"), runs the searches in
-// its own clean Chrome tab, and sends each page's result back here. Nothing goes through
+// a background tab of the user's Chrome, and sends each page's result back here. Nothing goes through
 // the internet between the two.
 //
 // Safety: only requests from a browser extension are accepted (web pages cannot use it),
@@ -78,14 +78,13 @@ class Bridge {
 
   // ---------- Jobs ----------
 
-  createJob({ searches, view, sections, region_label, keywords }) {
+  createJob({ searches, sections, region_label, keywords }) {
     const id = crypto.randomBytes(5).toString('hex');
     const job = {
       id,
       created: Date.now(),
       updated: Date.now(),
       status: 'queued',
-      view: view === 'signed_in' ? 'signed_in' : 'clean',
       sections,
       region_label,
       keywords,
@@ -176,7 +175,7 @@ class Bridge {
       job.status = 'running';
       job.updated = Date.now();
       job.client = poller.client;
-      poller.done({ job: { id: job.id, view: job.view, label: job.region_label, keywords: job.keywords, sections: job.sections, searches: job.searches } });
+      poller.done({ job: { id: job.id, label: job.region_label, keywords: job.keywords, sections: job.sections, searches: job.searches } });
     }
   }
 
