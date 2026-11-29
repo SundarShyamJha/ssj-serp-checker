@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.1 (29 November 2026)
+
+**Fixed**
+
+- AI Overview sources were missing in the clean view. Signed out, Google hides them behind its own redirect with no domain shown; they are now kept with their names and looked up like every other link.
+- An AI Overview source could be labelled with the domain of a nearby organic result. AI Overview sources now never borrow a domain.
+- Rows Google hid with no domain read "Link hidden by Google" instead of an empty cell, and empty rows are left out of copied link lists.
+
 ## 1.2.0 (29 November 2026)
 
 **Fixed**

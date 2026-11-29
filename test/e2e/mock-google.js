@@ -55,7 +55,7 @@ function mainPage(q, signedIn) {
   const paa = `<div><div role="heading" aria-level="2">People also ask</div>
     <div data-q="What is the best free rank checker?"></div><div data-q="How do I check my Google ranking?"></div><div data-q="${q}"></div></div>`;
   // The AI Overview arrives late, like the real one.
-  const aio = `<script>setTimeout(function(){var d=document.createElement('div');d.innerHTML='<div><div><div role="heading" aria-level="2">AI Overview</div><p>Some tools <a href="https://zapier.com/blog/best-rank-tracker/" aria-label="Zapier">1</a> <a href="https://www.youtube.com/watch?v=abc123XYZ00&t=5">v</a> <a href="${link('https://ahrefs.com/rank-tracker', 30, signedIn)}" aria-label="Ahrefs">2</a></p></div></div>';document.getElementById('rso').prepend(d);},1500);</script>`;
+  const aio = `<script>setTimeout(function(){var d=document.createElement('div');d.innerHTML='<div><div><div role="heading" aria-level="2">AI Overview</div><p>Some tools <a href="https://zapier.com/blog/best-rank-tracker/" aria-label="Zapier">1</a> <a href="https://www.youtube.com/watch?v=abc123XYZ00&t=5">v</a> <a href="${link('https://ahrefs.com/rank-tracker', 30, signedIn)}" aria-label="Ahrefs">2</a> <a href="${link('https://www.semrush.com/position-tracking/', 31, signedIn)}" aria-labelledby="src31"></a><span id="src31">Semrush</span></p></div></div>';var r=document.getElementById('rso');r.parentNode.insertBefore(d,r);},1500);</script>`;
   return page(`<div id="tads"><div role="heading" aria-level="2">Sponsored results</div><a href="https://ads.example.com/"><h3>An ad</h3></a></div><div id="rso">${organic}${forum}${paa}</div>${aio}`, signedIn);
 }
 

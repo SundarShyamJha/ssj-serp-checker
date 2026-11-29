@@ -1,4 +1,4 @@
-**SSJ Serp Checker 1.2.0** fixes the clean view: Google now loads embedded and signed out, the way SERP simulators show it, so checks no longer hit a robot check on every search. See the [changelog](https://github.com/SundarShyamJha/ssj-serp-checker/blob/main/CHANGELOG.md).
+**SSJ Serp Checker 1.2.1** reads the AI Overview sources in the clean view (Google hides them behind its own redirect when signed out) and builds on 1.2.0, which loads Google embedded and signed out, the way SERP simulators show it, so checks no longer hit a robot check on every search. See the [changelog](https://github.com/SundarShyamJha/ssj-serp-checker/blob/main/CHANGELOG.md).
 
 SSJ Serp Checker is a free, open-source Google rank checker for any country or city.
 

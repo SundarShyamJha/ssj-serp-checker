@@ -302,7 +302,7 @@ Only in your own browser. See [PRIVACY.md](PRIVACY.md).
 | Claude says the extension isn't connected | Make sure Chrome is open with the extension switched on. Claude runs the check through the browser in the meantime. |
 | A check says **Needs you** | Click **Show the search window** and answer Google's question. |
 | A section says the tab wasn't read | Tick that tab (Videos, News or Forums) before running the check. |
-| Links show as "domain only" | Google hid them and the lookup was off or failed. Turn on **Find hidden links** in Settings, or use the **My Google** view. |
+| A row says "link hidden by Google" | Google hid that link and the lookup was off or failed. Turn on **Find hidden links** in Settings and run the check again, or use the **My Google** view. |
 | Nothing happens after **Load unpacked** | Pick the folder that contains `manifest.json`, not the zip or its parent folder. |
 
 ## Disclaimer and trademarks

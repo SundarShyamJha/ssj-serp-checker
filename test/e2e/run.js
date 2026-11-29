@@ -141,7 +141,8 @@ function connector(env) {
   });
   await t('no row is left as domain only', () => assert.ok(s1.organic.every((r) => r.url && !r.link_hidden)));
   await t('AI Overview loaded late and its sources are read', () => {
-    assert.deepStrictEqual(s1.ai.sources.map((r) => r.url), ['https://zapier.com/blog/best-rank-tracker/', 'https://youtu.be/abc123XYZ00', 'https://ahrefs.com/rank-tracker']);
+    assert.deepStrictEqual(s1.ai.sources.map((r) => r.url), ['https://zapier.com/blog/best-rank-tracker/', 'https://youtu.be/abc123XYZ00', 'https://ahrefs.com/rank-tracker', 'https://www.semrush.com/position-tracking/']);
+    assert.deepStrictEqual(s1.ai.sources.slice(2).map((r) => r.title), ['Ahrefs', 'Semrush']);
   });
   await t('forum block and forums tab read', () => {
     assert.strictEqual(s1.forums.block.length, 2);

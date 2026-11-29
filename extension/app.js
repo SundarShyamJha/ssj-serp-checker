@@ -63,7 +63,7 @@ function download(name, text, type) {
 const slug = (s) => String(s || 'check').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'check';
 
 function splitUrl(r) {
-  if (!r.url) return `<b>${esc(r.domain)}</b> · link hidden by Google`;
+  if (!r.url) return r.domain ? `<b>${esc(r.domain)}</b> · link hidden by Google` : 'Link hidden by Google';
   try {
     const u = new URL(r.url);
     const host = u.hostname.replace(/^www\./, '');
@@ -213,7 +213,7 @@ function rowsHtml(rows) {
         <span class="pos">${r.position}</span>
         <div>${r.url ? `<a class="t" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" title="${esc(r.title)}">${esc(SSJReport.showTitle(r))}</a>` : `<span class="t" title="${esc(r.title)}">${esc(SSJReport.showTitle(r))}</span>`}
           <div class="u">${splitUrl(r)}</div></div>
-        <button class="copy-one" data-copy="${esc(r.url || r.domain)}" title="Copy this link" aria-label="Copy link to ${esc(r.domain)}">${COPY_ICON}</button>
+        ${r.url || r.domain ? `<button class="copy-one" data-copy="${esc(r.url || r.domain)}" title="Copy this link" aria-label="Copy link to ${esc(r.domain || r.title)}">${COPY_ICON}</button>` : '<span></span>'}
       </li>`
     )
     .join('')}</ol>`;

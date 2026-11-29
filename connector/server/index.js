@@ -23,7 +23,7 @@ const { Bridge } = require('./bridge');
 
 const SERVER_NAME = 'sundar-serp-checker';
 const SERVER_TITLE = 'SSJ Serp Checker';
-const SERVER_VERSION = '1.2.0';
+const SERVER_VERSION = '1.2.1';
 const SUPPORTED_PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const READER = `${fs.readFileSync(path.join(__dirname, 'shared', 'reader-core.js'), 'utf8').trim()}\n\nawait ssjReadPage('parts');`;
 const WAIT_MS = Number(process.env.SSJ_WAIT_MS) || 40000;
