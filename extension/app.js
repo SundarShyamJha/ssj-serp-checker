@@ -196,9 +196,11 @@ function paintCheck() {
     }
   }
   const s = summaries.find((x) => x.keyword === currentKeyword);
-  const chips = [[s.view.signedLabel.replace(/^./, (ch) => ch.toUpperCase()), s.view.signedIn === false]];
+  const chips = [];
+  if (s.view.signedIn != null) chips.push([s.view.signedLabel.replace(/^./, (ch) => ch.toUpperCase()), s.view.signedIn === false]);
   if (s.view.location) chips.push([`Google location: ${s.view.location}`, true]);
-  chips.push([`Read: ${s.pagesRead.join(', ')}`, false]);
+  if (s.pagesRead.length) chips.push([`Read: ${s.pagesRead.join(', ')}`, false]);
+  if (s.stopped) chips.push([`${s.stopped.count} page${s.stopped.count > 1 ? 's' : ''} blocked by a Google ${s.stopped.status === 'bot_check' ? 'robot check' : 'consent screen'}`, false]);
   if (s.ads) chips.push([`${s.ads} ad block${s.ads > 1 ? 's' : ''} left out`, false]);
   $('view-note').innerHTML = chips.map(([t, ok]) => `<span class="chip${ok ? ' ok' : ''}">${esc(t)}</span>`).join('');
   paintSections(s);

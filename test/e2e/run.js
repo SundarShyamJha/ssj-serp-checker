@@ -155,36 +155,42 @@ function connector(env) {
     assert.strictEqual(s1.view.location, 'United States');
     assert.strictEqual(s1.view.via, 'extension');
   });
-  await t('clean view sends no sign-in or history cookies to Google', () => {
+  await t('clean view loads Google embedded, the way SERP simulators do', () => {
     assert.ok(searchReqs.length >= 3, `only ${searchReqs.length} searches logged`);
     for (const r of searchReqs) {
-      assert.ok(!r.cookies.SID, `SID sent on ${r.query}`);
-      assert.ok(!r.cookies.NID, `NID sent on ${r.query}`);
+      assert.match(r.query, /[?&]igu=1/);
+      assert.strictEqual(r.dest, 'iframe');
     }
   });
-  await t('clean view keeps the consent and anti-abuse cookies', () => {
+  await t('clean view sends no sign-in cookie to Google', () => {
+    for (const r of searchReqs) assert.ok(!r.cookies.SID, `SID sent on ${r.query}`);
+  });
+  await t('clean view sends the cookies a third-party frame gets, so Google sees a normal browser', () => {
     for (const r of searchReqs) {
-      assert.strictEqual(r.cookies.AEC, 'aec-keep', JSON.stringify(r.cookies));
+      assert.strictEqual(r.cookies.NID, 'my-own-nid', JSON.stringify(r.cookies));
+      assert.strictEqual(r.cookies['__Secure-3PSID'], 'third-party-id');
+      assert.strictEqual(r.cookies.AEC, 'aec-keep');
       assert.strictEqual(r.cookies.SOCS, 'socs-keep');
     }
+  });
+  await t('keyword, tab and page come from the plan', () => {
+    assert.deepStrictEqual(c1.results.map((r) => [r.k, r.t]), [['best rank checker', 'all'], ['best rank checker', 'videos'], ['best rank checker', 'forums']]);
   });
   await t('hidden link lookups are signed out too', () => {
     assert.ok(gotoReqs.length >= 6, `${gotoReqs.length} lookups`);
     for (const r of gotoReqs) assert.ok(!r.cookies.SID && !r.cookies.NID, 'identity cookie sent on a lookup');
   });
-  await t("Google's new cookies were not written into the browser", async () => {
+  await t('your Google cookies are untouched (Google could not write over them)', async () => {
     const cookies = await ctx.cookies('https://www.google.com');
-    const nid = cookies.find((c) => c.name === 'NID');
-    assert.strictEqual(nid && nid.value, 'my-own-nid');
     assert.strictEqual((cookies.find((c) => c.name === 'SID') || {}).value, 'secret-sid');
+    assert.strictEqual((cookies.find((c) => c.name === 'NID') || {}).value, 'my-own-nid');
   });
-  await t('clean-view rules are removed after the check', async () => {
-    const rules = await app.evaluate(() => chrome.declarativeNetRequest.getSessionRules());
-    assert.strictEqual(rules.length, 0);
+  await t('the frame rule is removed after the check', async () => {
+    assert.strictEqual((await app.evaluate(() => chrome.declarativeNetRequest.getSessionRules())).length, 0);
   });
   await t('search window closed after the check', async () => {
     await sleep(500);
-    const open = ctx.pages().filter((p) => p.url().includes('google.com') || p.url().includes('worker.html'));
+    const open = ctx.pages().filter((p) => p.url().includes('google.com') || p.url().includes('worker.html') || p.url().includes('frame.html'));
     assert.strictEqual(open.length, 0, open.map((p) => p.url()).join(', '));
   });
 
@@ -201,8 +207,11 @@ function connector(env) {
   await waitStatus(id3, ['waiting_human'], 60000);
   await t('waiting check says what the user must do', async () => assert.match((await getCheck(id3)).message, /confirm you are a person/));
   let sorry = null;
-  for (let i = 0; i < 20 && !sorry; i++) {
-    sorry = ctx.pages().find((p) => p.url().includes('/sorry/'));
+  for (let i = 0; i < 30 && !sorry; i++) {
+    for (const p of ctx.pages()) {
+      const f = p.frames().find((fr) => fr.url().includes('/sorry/'));
+      if (f) sorry = f;
+    }
     if (!sorry) await sleep(300);
   }
   await t('the search window shows the robot check', () => assert.ok(sorry, 'no sorry page found'));
@@ -212,9 +221,9 @@ function connector(env) {
   // the page the extension then reads must be clean again.
   const after = mock.log.slice(mark3).filter((l) => l.path === '/search' && l.cookies.GOOGLE_ABUSE_EXEMPTION).slice(-1);
   await t('check finishes after the user answers', () => assert.strictEqual(c3.status, 'done'));
-  await t('the robot-check pass is kept, sign-in still left out', () => {
-    assert.ok(after.length >= 1, 'pass cookie never sent');
-    assert.ok(after.every((l) => !l.cookies.SID && !l.cookies.NID));
+  await t('the search is read again after the user answers', () => {
+    assert.ok(after.length >= 1, 'search never retried with the pass');
+    assert.ok(c3.results[0] && c3.results[0].s === 'ok' && c3.results[0].k === 'robotcheck rank tool');
   });
   await t('city location is in the search', () => assert.ok(c3.searches[0].url.includes('uule=w+')));
 

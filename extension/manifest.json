@@ -2,17 +2,42 @@
   "manifest_version": 3,
   "name": "SSJ Serp Checker",
   "short_name": "SSJ Serp",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Unbiased, location-specific Google rankings: AI Overview sources, organic, videos, news and forums, in order, with links to copy.",
   "homepage_url": "https://github.com/SundarShyamJha/ssj-serp-checker",
   "minimum_chrome_version": "116",
-  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
   "action": {
     "default_title": "SSJ Serp Checker",
     "default_popup": "popup.html",
-    "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png" }
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
   },
-  "background": { "service_worker": "background.js" },
-  "permissions": ["storage", "scripting", "declarativeNetRequestWithHostAccess", "webRequest", "cookies", "offscreen", "alarms", "notifications"],
-  "host_permissions": ["https://www.google.com/*", "https://google.com/*", "https://consent.google.com/*", "http://127.0.0.1/*"]
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "storage",
+    "scripting",
+    "webNavigation",
+    "webRequest",
+    "declarativeNetRequestWithHostAccess",
+    "cookies",
+    "offscreen",
+    "alarms",
+    "notifications"
+  ],
+  "host_permissions": [
+    "https://www.google.com/*",
+    "https://google.com/*",
+    "https://consent.google.com/*",
+    "http://127.0.0.1/*"
+  ]
 }

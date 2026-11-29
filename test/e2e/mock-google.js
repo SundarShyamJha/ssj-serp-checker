@@ -83,7 +83,7 @@ function start(port = 443) {
   const server = https.createServer({ key: fs.readFileSync(path.join(__dirname, 'key.pem')), cert: fs.readFileSync(path.join(__dirname, 'cert.pem')) }, (req, res) => {
     const url = new URL(req.url, `https://${req.headers.host}`);
     const cookies = cookiesOf(req);
-    log.push({ host: req.headers.host, path: url.pathname, query: url.search, cookies, at: Date.now() });
+    log.push({ host: req.headers.host, path: url.pathname, query: url.search, cookies, dest: req.headers['sec-fetch-dest'] || '', at: Date.now() });
     const signedIn = !!cookies.SID;
     const html = (code, body, headers) => {
       res.writeHead(code, Object.assign({ 'Content-Type': 'text/html; charset=utf-8' }, headers || {}));
@@ -104,14 +104,14 @@ function start(port = 443) {
     if (url.pathname === '/__setup') {
       // Plants a "signed-in" browser the way Google itself would: through Set-Cookie.
       const c = (n, v) => `${n}=${v}; Domain=.google.com; Path=/; Secure; Max-Age=86400`;
-      res.writeHead(200, { 'Content-Type': 'text/html', 'Set-Cookie': [c('SID', 'secret-sid'), c('NID', 'my-own-nid'), c('AEC', 'aec-keep'), c('SOCS', 'socs-keep')] });
+      res.writeHead(200, { 'Content-Type': 'text/html', 'Set-Cookie': [c('SID', 'secret-sid'), `${c('NID', 'my-own-nid')}; SameSite=None`, `${c('__Secure-3PSID', 'third-party-id')}; SameSite=None`, c('AEC', 'aec-keep'), c('SOCS', 'socs-keep')] });
       return res.end('<p>cookies set</p>');
     }
     if (url.pathname === '/sorry/index') {
       return html(200, `<html><body><form id="captcha-form" action="/sorry/solve"><input type="hidden" name="continue" value="${url.searchParams.get('continue') || '/'}"><p>Our systems have detected unusual traffic from your computer network.</p><button id="solve" type="submit">I'm not a robot</button></form></body></html>`);
     }
     if (url.pathname === '/sorry/solve') {
-      return html(302, '', { Location: url.searchParams.get('continue') || '/', 'Set-Cookie': 'GOOGLE_ABUSE_EXEMPTION=pass123; Domain=.google.com; Path=/; Secure' });
+      return html(302, '', { Location: url.searchParams.get('continue') || '/', 'Set-Cookie': 'GOOGLE_ABUSE_EXEMPTION=pass123; Domain=.google.com; Path=/; Secure; SameSite=None' });
     }
     if (url.pathname === '/goto') {
       const target = Buffer.from(url.searchParams.get('u') || '', 'base64').toString('utf8') || 'https://target-site.test/unknown';

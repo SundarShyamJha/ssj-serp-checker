@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0 (29 November 2026)
+
+**Fixed**
+
+- Clean view no longer triggers Google's robot check on every search. Google now loads inside the extension's own page in an embedded frame, the way SERP simulators show it, with the cookies a third-party frame gets: no sign-in, but a normal browser.
+- A robot-check page could be read as results, which showed a scrambled keyword. The keyword, tab and page now always come from the check itself.
+- Empty "Not recorded" and "Read:" labels are hidden; pages blocked by a robot check are named on the results screen.
+
+**Changed**
+
+- New `webNavigation` permission, used to find the Google frame in the extension's search page.
+
 ## 1.1.0 (29 November 2026)
 
 First public release.

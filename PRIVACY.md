@@ -8,8 +8,8 @@ SSJ Serp Checker collects nothing. It has no accounts, no analytics, no tracking
 |---|---|---|
 | Your keywords and chosen location | Sent to Google as normal searches, from your own browser | Your browser's extension storage, in your check history |
 | Google's results pages | Read inside the extension's own search tab | Only the ranked results are kept, in your check history (latest 30 checks) |
-| Google cookies | Read to pick the few the clean view keeps: your consent choice (`SOCS`, `CONSENT`), Google's anti-abuse session (`AEC`) and any robot-check pass (`GOOGLE_ABUSE_EXEMPTION`) | Never stored by the extension, and never sent anywhere except to Google |
-| Your Google sign-in cookies | Left out of the extension's search tab in clean view | Untouched in your browser |
+| Google cookies | Read to work out which ones a third-party frame would get (those marked for third-party use, plus your consent choice, Google's anti-abuse session and any robot-check pass). Only those go to Google from the clean view's frame. | Never stored by the extension, and never sent anywhere except to Google |
+| Your Google sign-in cookies | Left out of the clean view's frame, so Google shows the signed-out page | Untouched in your browser; Google can't write over them from the frame |
 | Google's hidden result links | Followed only as far as Google's own redirect, to read where they lead; the destination page is not opened | Only the destination address is kept |
 | Settings | Nowhere | Your browser's extension storage |
 
