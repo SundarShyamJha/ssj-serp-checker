@@ -17,7 +17,7 @@ Thanks for helping. Bug reports, fixes for Google layout changes and new feature
 
 ## Releasing
 
-Bump the version in `connector/manifest.json`, `extension/manifest.json`, `package.json` and `CHANGELOG.md`, update `.github/release-notes.md`, then push a tag such as `v1.2.0`. The Release workflow tests, builds both downloads and publishes them.
+Bump the version in `connector/manifest.json`, `extension/manifest.json`, `package.json` and `CHANGELOG.md`, update `.github/release-notes.md`, and push to `main`. The Release workflow sees the new version, tests, builds both downloads and publishes the release.
 
 ## Ground rules
 

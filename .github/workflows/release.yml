@@ -1,9 +1,13 @@
 name: Release
 
-# Push a tag like v1.2.0 and this builds both downloads and publishes the release.
+# Publishes a release whenever the version in package.json is new: it tests, builds both
+# downloads and creates the vX.Y.Z release with them. Bump the version, push, done.
+# It can also be started by hand from the Actions tab.
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: ['package.json', '.github/release-notes.md', '.github/workflows/release.yml']
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -16,21 +20,39 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Install the MCP bundle tool
-        run: npm install -g @anthropic-ai/mcpb
+      - name: Work out the version
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="v$(node -p "require('./package.json').version")"
+          echo "tag=$VERSION" >> "$GITHUB_OUTPUT"
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "$VERSION is already released."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Test
+        if: steps.v.outputs.exists == 'false'
         run: |
           npm install --no-save jsdom
           node connector/test/offline.test.js
           node connector/test/reader.test.js
       - name: Build the extension zip and the connector bundle
-        run: node scripts/pack.js
+        if: steps.v.outputs.exists == 'false'
+        run: |
+          npm install -g @anthropic-ai/mcpb
+          node scripts/pack.js
       - name: Publish the release
+        if: steps.v.outputs.exists == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.v.outputs.tag }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
+          gh release create "$TAG" \
             dist/ssj-serp-checker-extension.zip \
             dist/ssj-serp-checker.mcpb \
-            --title "SSJ Serp Checker ${GITHUB_REF_NAME#v}" \
+            --target "$GITHUB_SHA" \
+            --title "SSJ Serp Checker ${TAG#v}" \
             --notes-file .github/release-notes.md
