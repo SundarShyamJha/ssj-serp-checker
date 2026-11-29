@@ -150,7 +150,7 @@ With the extension linked, the check runs in a minimised Chrome window and the r
 2. Type keywords, one per line (up to 20).
 3. Pick a country, and a city if you want one.
 4. Choose what to read: **Main results**, and the **Videos**, **News** or **Forums** tabs for their full rankings.
-5. Pick **Clean** (signed out, the unbiased view) or **My Google** (your own signed-in view).
+5. Pick **Clean** (Google embedded and signed out, like SERP simulators show it) or **My Google** (your own signed-in view).
 6. Click **Run check**. The full view opens and fills in as each page is read.
 
 <p align="center"><img src="docs/new-check.png" alt="The full view with the new check form" width="92%"></p>
@@ -168,11 +168,11 @@ With the extension linked, the check runs in a minimised Chrome window and the r
 
 Google ranks results differently for signed-in accounts, even with personalisation switched off. In a side-by-side test of the same keyword, a signed-in check and a signed-out check shared only 4 or 5 of their top 9 results.
 
-In **Clean** view, the extension's own search tab:
+In **Clean** view, Google loads inside the extension's own page, in an embedded frame, the same way SERP simulator extensions show it:
 
-- sends Google none of your sign-in or history cookies
-- keeps only your cookie-consent choice, Google's anti-abuse session and any "not a robot" pass you already have
-- stops Google from writing new cookies into your browser
+- the frame gets only the cookies a third-party frame would get, so your sign-in is left out and Google shows the signed-out page
+- your other browser cookies still go along, so Google sees a normal browser and robot checks stay rare
+- Google can't write cookies back into your browser
 
 Your other tabs and your Google sign-in stay exactly as they are.
 
@@ -220,10 +220,11 @@ Chrome shows these permissions when you load the extension:
 
 | Permission | Why it is needed |
 |---|---|
-| Read and change data on `www.google.com`, `google.com`, `consent.google.com` | Open searches, read the results page, and keep the search tab signed out |
+| Read and change data on `www.google.com`, `google.com`, `consent.google.com` | Open searches, read the results page, and keep the search signed out |
 | Read and change data on `127.0.0.1` | Talk to the Claude connector on your own computer |
-| `cookies` | Pick the few Google cookies the clean view keeps (consent choice, robot-check pass). They are never stored or sent anywhere else. |
-| `declarativeNetRequest` | Leave your sign-in cookies out of the extension's own search tab |
+| `cookies` | Work out which Google cookies a third-party frame would get, so the clean view leaves your sign-in out. They are never stored or sent anywhere except Google. |
+| `declarativeNetRequest` | Apply those cookies to the extension's own search frame only |
+| `webNavigation` | Find the Google frame inside the extension's search page |
 | `webRequest` | Read where Google's hidden result links lead |
 | `scripting` | Run the page reader in the extension's search tab |
 | `storage` | Keep your checks and settings in your browser |

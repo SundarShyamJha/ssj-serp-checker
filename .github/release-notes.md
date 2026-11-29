@@ -1,4 +1,6 @@
-First public release of **SSJ Serp Checker**: a free, open-source Google rank checker for any country or city.
+**SSJ Serp Checker 1.2.0** fixes the clean view: Google now loads embedded and signed out, the way SERP simulators show it, so checks no longer hit a robot check on every search. See the [changelog](https://github.com/SundarShyamJha/ssj-serp-checker/blob/main/CHANGELOG.md).
+
+SSJ Serp Checker is a free, open-source Google rank checker for any country or city.
 
 ## Downloads
 

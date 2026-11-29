@@ -4,10 +4,12 @@
 // results page with the shared page reader, and keeps the results so the extension's
 // screens and the Claude connector can use them.
 //
-// Clean view (the default): while a check runs, the extension's own search tab sends
-// Google none of your sign-in or history cookies. It keeps only the cookies that hold
-// your cookie-consent choice and Google's "you are not a robot" pass, and it stops Google
-// from writing cookies back. Your normal tabs and your Google sign-in are not touched.
+// Clean view (the default): Google loads inside the extension's own page, in an embedded
+// frame, the way SERP simulators show it. The frame gets exactly the cookies a third-party
+// frame would get: no sign-in cookies, so Google shows the signed-out page, but the normal
+// browser cookies, so Google does not mistake the checks for a robot. Google's replies
+// cannot write cookies back. Your own tabs and sign-in are not touched.
+// My Google view: the search opens as a normal tab, with your own Google view.
 //
 // The extension never solves or gets around Google's bot checks. If Google asks, the
 // window comes to the front so you can answer it yourself, and the check carries on.
@@ -19,12 +21,11 @@ const VERSION = chrome.runtime.getManifest().version;
 const CHECKS_KEY = 'ssj_checks';
 const SETTINGS_KEY = 'ssj_settings';
 const MAX_CHECKS = 30;
-const RULE_TAB = 9001;
-const RULE_LINKS = 9002;
 const HUMAN_WAIT_MS = 5 * 60 * 1000;
+const RULE_FRAME = 9001;
+// Kept even when not marked for third-party use: consent choice, anti-abuse session and the robot-check pass.
+const ALWAYS_KEEP = /^(AEC|SOCS|CONSENT|GOOGLE_ABUSE_EXEMPTION)$/;
 const DEFAULT_SETTINGS = { gapMin: 3, gapMax: 6, showWindow: false, resolveLinks: true };
-// The only Google cookies the clean view keeps: consent choice, anti-abuse session and the robot-check pass.
-const KEEP_COOKIES = /^(AEC|SOCS|CONSENT|GOOGLE_ABUSE_EXEMPTION)$/;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log('[SSJ]', ...a);
@@ -185,7 +186,6 @@ async function runCheck(id) {
   try {
     worker = await openWorker(settings.showWindow);
     await updateCheck(id, { windowId: worker.windowId });
-    if (check.view === 'clean') await isolate(worker.tabId);
 
     for (const s of check.searches) {
       check = await getCheck(id);
@@ -198,20 +198,26 @@ async function runCheck(id) {
       await updateCheck(id, { current: s.index, status: 'running', message: `Reading "${s.keyword}", ${where}, page ${s.page}` });
       await bridgeEvent(check, 'progress', { index: s.index, message: `Reading "${s.keyword}", ${where}, page ${s.page}` });
 
-      let res = await readSearch(worker.tabId, s.url);
+      if (check.view === 'clean') await frameCookies(worker.tabId);
+      let res = await readSearch(worker.tabId, s.url, check.view);
+      // Google asked for a robot check or a cookie choice: the user answers it, then we read again.
+      for (let tries = 0; res && (res.packed.s === 'bot_check' || res.packed.s === 'consent') && tries < 2; tries++) {
+        const cleared = await waitForHuman(id, worker, res.packed.s, check.view, s.url);
+        if (!cleared) break;
+        if (check.view === 'clean') await frameCookies(worker.tabId);
+        res = await readSearch(worker.tabId, s.url, check.view);
+      }
       if (res && (res.packed.s === 'bot_check' || res.packed.s === 'consent')) {
-        const cleared = await waitForHuman(id, worker, res.packed.s, check.view);
-        if (!cleared) {
-          stopped = res.packed.s === 'bot_check'
-            ? 'Google asked to confirm you are a person and it was not completed within 5 minutes.'
-            : 'Google showed a cookie consent screen and no choice was made within 5 minutes.';
-          break;
-        }
-        res = await readSearch(worker.tabId, s.url);
+        stopped = res.packed.s === 'bot_check'
+          ? 'Google asked to confirm you are a person and it was not completed within 5 minutes.'
+          : 'Google showed a cookie consent screen and no choice was made within 5 minutes.';
+        break;
       }
       if (!res) {
-        res = { packed: { v: '0', s: 'nothing_read', k: s.keyword, t: s.vertical, p: s.page, ais: [], o: [], q: [], vi: [], nw: [], fo: [], w: ['nothing_read'], src: 'ext' }, hidden: [] };
+        res = { packed: { v: '0', s: 'nothing_read', ais: [], o: [], q: [], vi: [], nw: [], fo: [], w: ['nothing_read'] }, hidden: [] };
       }
+      // The keyword, tab and page come from the plan, never from the page (a robot-check page has its own "q").
+      Object.assign(res.packed, { k: s.keyword, t: s.vertical, p: s.page });
       if (check.view === 'clean' && settings.resolveLinks && res.hidden && res.hidden.length) {
         await resolveHidden(res);
       }
@@ -250,7 +256,7 @@ async function runCheck(id) {
 }
 
 async function cleanup(worker) {
-  await unisolate();
+  await clearFrameCookies();
   if (worker) {
     try {
       await chrome.windows.remove(worker.windowId);
@@ -293,22 +299,57 @@ function waitForLoad(tabId, ms) {
   });
 }
 
-async function runReader(tabId) {
-  await chrome.scripting.executeScript({ target: { tabId }, files: ['shared/reader-core.js'] });
-  const [r] = await chrome.scripting.executeScript({ target: { tabId }, func: (m) => ssjReadPage(m), args: ['object'] }); // eslint-disable-line no-undef
+const FRAME_PAGE = chrome.runtime.getURL('frame.html');
+
+/** The Google frame inside the extension's frame page, once it has loaded. */
+async function googleFrame(tabId, ms) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    let frames = [];
+    try {
+      frames = (await chrome.webNavigation.getAllFrames({ tabId })) || [];
+    } catch (e) {
+      frames = [];
+    }
+    const f = frames.find((x) => x.frameId !== 0 && /^https:\/\/(www|consent)\.google\.com\//.test(x.url) && x.parentFrameId === 0);
+    if (f) {
+      try {
+        const [r] = await chrome.scripting.executeScript({ target: { tabId, frameIds: [f.frameId] }, func: () => document.readyState });
+        if (r && r.result === 'complete') return f;
+      } catch (e) {
+        /* frame still loading */
+      }
+    }
+    await sleep(400);
+  }
+  return null;
+}
+
+async function runReader(tabId, frameId) {
+  const target = frameId != null ? { tabId, frameIds: [frameId] } : { tabId };
+  await chrome.scripting.executeScript({ target, files: ['shared/reader-core.js'] });
+  const [r] = await chrome.scripting.executeScript({ target, func: (m) => ssjReadPage(m), args: ['object'] }); // eslint-disable-line no-undef
   return r && r.result ? r.result : null;
 }
 
-/** Opens one search in the worker tab and reads it. Retries once if the page was not ready. */
-async function readSearch(tabId, url) {
+/** The address Google is loaded from: embedded (clean view) or a normal tab (My Google view). */
+const embeddedUrl = (url) => `${FRAME_PAGE}?u=${encodeURIComponent(`${url}&igu=1`)}`;
+
+/** Opens one search and reads it. Retries once if the page was not ready. */
+async function readSearch(tabId, url, view) {
   const loaded = waitForLoad(tabId, 30000);
-  await chrome.tabs.update(tabId, { url });
+  await chrome.tabs.update(tabId, { url: view === 'clean' ? embeddedUrl(url) : url });
   await loaded;
-  await sleep(700);
   let res = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      res = await runReader(tabId);
+      if (view === 'clean') {
+        const f = await googleFrame(tabId, 20000);
+        res = f ? await runReader(tabId, f.frameId) : null;
+      } else {
+        await sleep(700);
+        res = await runReader(tabId);
+      }
     } catch (e) {
       log('reader error', e && e.message);
       res = null;
@@ -319,6 +360,28 @@ async function readSearch(tabId, url) {
   return res;
 }
 
+/** Is Google still showing its robot check or consent screen in this tab? */
+async function stillBlocked(tabId, view) {
+  try {
+    let target = { tabId };
+    if (view === 'clean') {
+      const f = await googleFrame(tabId, 3000);
+      if (!f) return true;
+      target = { tabId, frameIds: [f.frameId] };
+    }
+    const [r] = await chrome.scripting.executeScript({
+      target,
+      func: () =>
+        location.pathname.startsWith('/sorry') ||
+        location.hostname.startsWith('consent.') ||
+        !!document.querySelector('#captcha-form, form[action*="sorry"], iframe[src*="recaptcha"], form[action*="consent"]'),
+    });
+    return !r || r.result !== false;
+  } catch (e) {
+    return true;
+  }
+}
+
 /** Google asked for a robot check or a consent choice: bring the window up and wait for the user. */
 async function waitForHuman(id, worker, kind, view) {
   const message = kind === 'bot_check'
@@ -326,8 +389,8 @@ async function waitForHuman(id, worker, kind, view) {
     : 'Google is asking for a cookie choice. Pick an option in the SSJ Serp Checker window and the check carries on.';
   const check = await updateCheck(id, { status: 'waiting_human', message });
   await bridgeEvent(check, 'human', { message });
-  // Your normal cookies are used while you answer, so Google can remember the answer.
-  await unisolate();
+  // Normal cookies while the user answers, so Google can remember the answer.
+  await clearFrameCookies();
   try {
     await chrome.windows.update(worker.windowId, { state: 'normal', focused: true, drawAttention: true });
     await chrome.tabs.update(worker.tabId, { active: true });
@@ -342,17 +405,15 @@ async function waitForHuman(id, worker, kind, view) {
   const end = Date.now() + HUMAN_WAIT_MS;
   let cleared = false;
   while (Date.now() < end) {
-    await sleep(2000);
+    await sleep(2500);
     const c = await getCheck(id);
     if (!c || c.status === 'cancelled') return false;
-    let tab;
     try {
-      tab = await chrome.tabs.get(worker.tabId);
+      await chrome.tabs.get(worker.tabId);
     } catch (e) {
       return false;
     }
-    const u = tab && tab.url ? new URL(tab.url) : null;
-    if (u && u.hostname === 'www.google.com' && u.pathname === '/search' && tab.status === 'complete') {
+    if (!(await stillBlocked(worker.tabId, view))) {
       cleared = true;
       break;
     }
@@ -366,42 +427,48 @@ async function waitForHuman(id, worker, kind, view) {
       /* fine */
     }
   }
-  if (view === 'clean') await isolate(worker.tabId);
   await updateCheck(id, { status: 'running', message: '' });
   return true;
 }
 
-// ---------- Clean view: what the search tab sends to Google ----------
+// ---------- Clean view: the cookies a third-party frame gets ----------
+// An extension with Google permission would send Google every cookie, sign-in included.
+// A third-party frame (how SERP simulators load Google) only sends cookies marked for
+// third-party use, which leaves the sign-in out. This rule makes the frame match that.
 
-async function cleanCookieHeader() {
-  // Asks for the cookies Chrome would send to www.google.com, then keeps only the allowed ones.
+async function frameCookieHeader() {
   const all = await chrome.cookies.getAll({ url: 'https://www.google.com/' });
   const byName = new Map();
   for (const c of all) {
-    if (!KEEP_COOKIES.test(c.name)) continue;
+    if (c.sameSite !== 'no_restriction' && !ALWAYS_KEEP.test(c.name)) continue;
     if (!byName.has(c.name) || c.domain === 'www.google.com') byName.set(c.name, c);
   }
   return [...byName.values()].map((c) => `${c.name}=${c.value}`).join('; ');
 }
 
-async function isolate(tabId) {
-  const value = await cleanCookieHeader();
-  const requestHeaders = [value ? { header: 'cookie', operation: 'set', value } : { header: 'cookie', operation: 'remove' }];
-  const responseHeaders = [{ header: 'set-cookie', operation: 'remove' }];
-  const allTypes = ['main_frame', 'sub_frame', 'stylesheet', 'script', 'image', 'font', 'object', 'xmlhttprequest', 'ping', 'media', 'websocket', 'other'];
+async function frameCookies(tabId) {
+  const value = await frameCookieHeader();
+  const types = ['sub_frame', 'stylesheet', 'script', 'image', 'font', 'object', 'xmlhttprequest', 'ping', 'media', 'websocket', 'other'];
   await chrome.declarativeNetRequest.updateSessionRules({
-    removeRuleIds: [RULE_TAB, RULE_LINKS],
+    removeRuleIds: [RULE_FRAME],
     addRules: [
-      { id: RULE_TAB, priority: 1, action: { type: 'modifyHeaders', requestHeaders, responseHeaders }, condition: { tabIds: [tabId], requestDomains: ['google.com'], resourceTypes: allTypes } },
-      // The extension's own lookups of Google's hidden result links get the same clean cookies.
-      { id: RULE_LINKS, priority: 1, action: { type: 'modifyHeaders', requestHeaders, responseHeaders }, condition: { tabIds: [chrome.tabs.TAB_ID_NONE], urlFilter: '|https://www.google.com/goto', resourceTypes: ['xmlhttprequest', 'other'] } },
+      {
+        id: RULE_FRAME,
+        priority: 1,
+        action: {
+          type: 'modifyHeaders',
+          requestHeaders: [value ? { header: 'cookie', operation: 'set', value } : { header: 'cookie', operation: 'remove' }],
+          responseHeaders: [{ header: 'set-cookie', operation: 'remove' }],
+        },
+        condition: { tabIds: [tabId], requestDomains: ['google.com'], resourceTypes: types },
+      },
     ],
   });
 }
 
-async function unisolate() {
+async function clearFrameCookies() {
   try {
-    await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [RULE_TAB, RULE_LINKS] });
+    await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [RULE_FRAME] });
   } catch (e) {
     /* nothing to remove */
   }
@@ -453,7 +520,7 @@ function resolveOne(href) {
     };
     gotoWaiters.set(key, (loc) => finish(loc ? cleanTarget(loc, href) : null));
     setTimeout(() => finish(null), 6000);
-    fetch(href, { credentials: 'include', redirect: 'manual', cache: 'no-store' })
+    fetch(href, { credentials: 'omit', redirect: 'manual', cache: 'no-store' })
       .catch(() => null)
       .then(() => setTimeout(() => finish(null), 400));
   });
@@ -600,6 +667,6 @@ chrome.notifications.onClicked.addListener(async (nid) => {
   if (c && c.windowId) chrome.windows.update(c.windowId, { state: 'normal', focused: true });
 });
 
-unisolate();
+clearFrameCookies();
 ensureOffscreen();
 resumeUnfinished();

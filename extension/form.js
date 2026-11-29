@@ -81,7 +81,7 @@
     const fillViewHint = () => {
       const v = form.querySelector('[name=view]:checked').value;
       viewHint.textContent = v === 'clean'
-        ? 'Clean: your search tab is signed out of Google with no history, the view most people get.'
+        ? 'Clean: Google loads inside the extension, signed out, the way SERP simulators show it.'
         : 'My Google: uses your Google sign-in, so results can follow your own history.';
     };
     country.addEventListener('change', () => {
