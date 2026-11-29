@@ -47,5 +47,35 @@
       : 'Works on its own. Add the SSJ Serp Checker connector to Claude Desktop to let Claude run checks here too.';
   }
 
-  window.SSJCommon = { checkTitle, checkStatus, when, bridgeStatus, paintStatus, STATUS_TEXT };
+  // ---------- SSJ YouTube Transcript (a separate, optional extension) ----------
+  // Its fixed ID, so the ranking videos can be sent to it in one click.
+  const TRANSCRIPT_ID = 'mlkjhkilfckmgiebhdbjfbocglbnodli';
+  const TRANSCRIPT_HOME = 'https://github.com/SundarShyamJha/ssj-youtube-transcript#install';
+  const YT = /^https:\/\/(www\.|m\.)?(youtube\.com\/(watch\?|shorts\/|live\/)|youtu\.be\/)/;
+
+  function youtubeLinks(rows) {
+    return [...new Set((rows || []).map((r) => r && r.url).filter((u) => u && YT.test(u)))];
+  }
+
+  /** Sends the YouTube videos in a list to SSJ YouTube Transcript. Opens its page if it is not installed. */
+  async function sendToTranscripts(rows, title) {
+    const links = youtubeLinks(rows);
+    if (!links.length) return { error: 'No YouTube videos in this section.' };
+    try {
+      const r = await chrome.runtime.sendMessage(TRANSCRIPT_ID, { type: 'ssj-transcripts', title, links });
+      if (r && r.id) return { ok: true, count: links.length };
+      return { error: (r && r.error) || 'SSJ YouTube Transcript did not answer.' };
+    } catch (e) {
+      chrome.tabs.create({ url: TRANSCRIPT_HOME });
+      return { missing: true };
+    }
+  }
+
+  function transcriptsNote(r) {
+    if (r.ok) return `${r.count} video${r.count > 1 ? 's' : ''} sent to SSJ YouTube Transcript`;
+    if (r.missing) return 'Install SSJ YouTube Transcript to read these videos';
+    return r.error;
+  }
+
+  window.SSJCommon = { checkTitle, checkStatus, when, bridgeStatus, paintStatus, STATUS_TEXT, youtubeLinks, sendToTranscripts, transcriptsNote };
 })();

@@ -225,9 +225,9 @@ function head(key, title, count, button) {
   return `<div class="sec-head"><span class="tile ${tone}">${SSJIcons[icon]}</span><h3>${esc(title)} <span class="count">${count}</span></h3>${button || ''}</div>`;
 }
 
-function card(key, title, count, body, wide) {
+function card(key, title, count, body, wide, extra) {
   const button = count ? `<button class="btn btn-sm" data-copy-sec="${key}">${COPY_ICON}Copy links</button>` : '';
-  return `<section class="card sec${wide ? ' wide' : ''}" data-key="${key}">${head(key, title, count, button)}${body}</section>`;
+  return `<section class="card sec${wide ? ' wide' : ''}" data-key="${key}">${head(key, title, count, `${extra || ''}${button}`)}${body}</section>`;
 }
 
 function paintSections(s) {
@@ -254,7 +254,8 @@ function paintSections(s) {
     if (x.tab.length) body += rowsHtml(x.tab);
     if (x.block.length) body += `${x.tab.length ? '<div class="sec-sub">Also on the main page</div>' : ''}${rowsHtml(x.block)}`;
     if (!body) body = `<div class="sec-empty">${x.tabRead ? `No ${v} results on the ${v} tab.` : `The ${v} tab was not read yet.`}</div>`;
-    html.push(card(v, nice, lists[v].length, body));
+    const tx = v === 'videos' && SSJCommon.youtubeLinks(lists.videos).length ? `<button class="btn btn-sm" data-transcripts="1" title="Read every YouTube video here with SSJ YouTube Transcript">${SSJIcons.play}Transcripts</button>` : '';
+    html.push(card(v, nice, lists[v].length, body, false, tx));
   }
   $('sections').innerHTML = html.join('') || '<div class="card sec-empty">Nothing to show for this keyword.</div>';
   // A lone last card spans the row so the grid stays even.
@@ -264,7 +265,7 @@ function paintSections(s) {
 
 // ---------- Actions ----------
 
-$('sections').addEventListener('click', (e) => {
+$('sections').addEventListener('click', async (e) => {
   const one = e.target.closest('[data-copy]');
   if (one) {
     one.innerHTML = SSJIcons.copied;
@@ -286,6 +287,7 @@ $('sections').addEventListener('click', (e) => {
     return copyText(SSJReport.linksText(list), `${list.length} ${SSJReport.LINK_SECTION_LABEL[key]} links copied`);
   }
   if (e.target.closest('[data-copy-paa]')) return copyText(s.paa.join('\n'), `${s.paa.length} questions copied`);
+  if (e.target.closest('[data-transcripts]')) toast(SSJCommon.transcriptsNote(await SSJCommon.sendToTranscripts(SSJReport.linkLists(s).videos, `Videos for "${s.keyword}"`)));
   return undefined;
 });
 

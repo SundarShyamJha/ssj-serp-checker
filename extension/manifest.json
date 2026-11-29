@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "SSJ Serp Checker",
   "short_name": "SSJ Serp",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "description": "Location-specific Google rankings beside the real results page: AI Overview sources, organic, videos, news and forums, in order, every link ready to copy.",
   "homepage_url": "https://github.com/SundarShyamJha/ssj-serp-checker",
   "minimum_chrome_version": "116",

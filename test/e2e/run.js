@@ -307,8 +307,9 @@ function fakeExtension(port, version, onJob) {
   await sleep(1500);
   await t('extension_status names both copies and says to remove the old one', async () => {
     const st = (await conn.tool('extension_status')).text;
-    assert.match(st, /extension v1\.3\.0/);
-    assert.match(st, /2 copies of the extension are running in Chrome \(v1\.3\.0, v1\.2\.1\)/);
+    const v = require('../../extension/manifest.json').version;
+    assert.ok(st.includes(`extension v${v}`), st);
+    assert.ok(st.includes(`2 copies of the extension are running in Chrome (v${v}, v1.2.1)`), st);
   });
   const run = await conn.tool('run_serp_check', { keywords: ['best rank checker'], country: 'United States', sections: ['all', 'videos'] }, 120000);
   oldCopy.stop();
@@ -468,6 +469,17 @@ function fakeExtension(port, version, onJob) {
     const g = (await app.evaluate(async () => (await chrome.tabs.query({})).map((t) => t.url || ''))).filter((u) => u.includes('google.com/search'));
     assert.ok(g.some((u) => /q=best\+rank\+checker.*udm=7/.test(u)), g.join(', '));
   });
+  await t('side panel "Transcripts" button sends the ranking YouTube videos on, or opens SSJ YouTube Transcript\'s page', async () => {
+    await panel.click('#sec-videos [data-transcripts]');
+    // SSJ YouTube Transcript is not installed in this test, so its install page opens.
+    let page = null;
+    for (let i = 0; i < 40 && !page; i++) {
+      page = ctx.pages().find((p) => p.url().includes('github.com/SundarShyamJha/ssj-youtube-transcript'));
+      if (!page) await sleep(200);
+    }
+    assert.ok(page, 'the install page opened');
+    await page.close();
+  });
   await t('copy buttons on the full page copy a section', async () => {
     await app.goto(`chrome-extension://${extId}/app.html#check=${id1}`);
     await sleep(600);
@@ -477,6 +489,7 @@ function fakeExtension(port, version, onJob) {
         return Promise.resolve();
       };
     });
+    assert.strictEqual(await app.$$eval('[data-key="videos"] [data-transcripts]', (x) => x.length), 1, 'the Transcripts button is on the full page too');
     await app.click('[data-copy-sec="forums"]');
     const text = await app.evaluate(() => window.__copied);
     assert.strictEqual(text.split('\n').length, 5);
