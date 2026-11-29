@@ -210,15 +210,18 @@ async function ssjReadPage(mode) {
   // Google's own account, policy and help boilerplate (footers, AI Mode notices) is never a result.
   const NON_CONTENT_HOST = /^(policies|myactivity|myaccount|accounts|consent|ogs|takeout|families|one|payments)\.google\.[a-z.]+$/i;
   const BOILERPLATE = /^(learn more( about [\w\s]+)?|privacy( policy)?|terms( of service)?|make a legal removal request|see your search history|connected content apps|feedback|send feedback|help|settings|sign in|about this result|ai mode|dive deeper in ai mode)$/i;
-  const resolve = (a) => {
+  // aiSource: AI Overview links never take a domain from nearby results (it would be the wrong site).
+  const resolve = (a, aiSource) => {
     const label = textOf(a, 80);
     if (BOILERPLATE.test(label)) return null;
     const c = clean(a.href);
     if (c && NON_CONTENT_HOST.test(new URL(c.url).hostname)) return null;
     if (c) return c;
     if (isHiddenLink(a.href)) {
-      const d = shownDomain(a);
-      if (d) return { url: '', domain: d, hidden: true, href: a.href };
+      // Signed out, Google hides links behind its own redirect. Keep them: the domain shown
+      // beside the result when there is one, and the redirect so the extension can look it up.
+      // AI Overview sources show no domain at all, only the site's name.
+      return { url: '', domain: aiSource ? '' : shownDomain(a), hidden: true, href: a.href };
     }
     return null;
   };
@@ -286,9 +289,11 @@ async function ssjReadPage(mode) {
     }
     const seen = new Set();
     for (const a of aiBox.querySelectorAll('a[href]')) {
-      const c = resolve(a);
-      const title = (a.getAttribute('aria-label') || textOf(a, 120) || '').replace(/^Opens in new tab\.?\s*/i, '');
-      const key = c && (c.url || `hidden:${c.domain}:${title}`);
+      const c = resolve(a, true);
+      const labelledBy = a.getAttribute('aria-labelledby');
+      const labelEl = labelledBy ? document.getElementById(labelledBy.split(' ')[0]) : null;
+      const title = (a.getAttribute('aria-label') || textOf(a, 120) || textOf(labelEl, 120) || '').replace(/^Opens in new tab\.?\s*/i, '');
+      const key = c && (c.url || (c.domain ? `hidden:${c.domain}:${title}` : `hidden:${c.href}`));
       if (!c || seen.has(key)) continue;
       seen.add(key);
       out.ai_overview.sources.push({ position: out.ai_overview.sources.length + 1, title, url: c.url, domain: c.domain, ...(c.hidden ? { link_hidden: true, href: c.href } : {}) });

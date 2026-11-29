@@ -1,6 +1,6 @@
 {
   "name": "sundar-serp-checker",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "SSJ Serp Checker connector (MCP server) for Claude. No dependencies.",
   "author": "Sundar Shyam Jha",
   "license": "MIT",

@@ -149,6 +149,28 @@ const t = async (name, fn) => {
     await t('notes Google said results are not personalised', () => assert.strictEqual(res.packed.np, 1));
     const run = S.unpack(res.packed);
     await t('report side understands the new fields', () => {
+      assert.ok(run);
+    });
+    {
+      const aio = `<!doctype html><html><body><div id="search"><div><div role="heading" aria-level="2">AI Overview</div>
+        <p>Text <a href="https://www.google.com/goto?u=a1&sig=1" aria-label="WP Hive"></a> <a href="https://www.google.com/goto?u=a2&sig=2" aria-labelledby="l2"></a><span id="l2">Quora</span></p></div>
+        <div id="rso"><div class="g"><div><a href="https://www.google.com/goto?u=o1&sig=3"><h3>An organic page</h3></a><cite>https://example.org › page</cite></div></div></div></div></body></html>`;
+      const dom2 = new JSDOM(aio, { url: 'https://www.google.com/search?q=update+blogs&gl=us&hl=en&igu=1', runScripts: 'outside-only' });
+      dom2.window.TextDecoder = require('util').TextDecoder;
+      dom2.window.eval(`${CORE}\nwindow.__o = ssjReadPage('object');`);
+      const r2 = await dom2.window.__o;
+      await t('AI Overview sources behind Google redirects are kept, with their names', () => {
+        assert.strictEqual(JSON.stringify(r2.packed.ais.map((x) => x[0])), '["WP Hive","Quora"]');
+        assert.strictEqual(JSON.stringify(r2.packed.ais.map((x) => x[1])), '["~","~"]');
+        assert.deepStrictEqual(r2.hidden.filter((h) => h.key === 'ais').length, 2);
+      });
+      await t('hidden organic links keep the domain Google shows', () => assert.strictEqual(r2.packed.o[0][1], '~example.org'));
+      await t('a hidden link with no domain reads as "Link hidden by Google" in the report', () => {
+        const rep = S.buildReport({ results: [r2.packed], sections: ['ai_overview'] });
+        assert.ok(rep.includes('| 1 | WP Hive | Link hidden by Google |'), rep);
+      });
+    }
+    await t('report side keeps signed-out and location fields', () => {
       assert.strictEqual(run.signed_in, false);
       assert.strictEqual(run.google_location, 'London');
       assert.strictEqual(run.via, 'extension');

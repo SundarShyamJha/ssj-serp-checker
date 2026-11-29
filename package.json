@@ -1,6 +1,6 @@
 {
   "name": "ssj-serp-checker",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "description": "SSJ Serp Checker: unbiased, location-specific Google rankings. A Claude connector and a Chrome extension that work together or alone.",
   "author": "Sundar Shyam Jha",

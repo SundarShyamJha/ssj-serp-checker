@@ -211,7 +211,7 @@
 
   /** Plain text, one link per line. Rows Google hid show the domain only. */
   function linksText(list) {
-    return list.map((r) => r.url || r.domain).join('\n');
+    return list.map((r) => r.url || r.domain).filter(Boolean).join('\n');
   }
 
   const esc = (s) => String(s == null ? '' : s).replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim();
@@ -219,9 +219,9 @@
   /** The title to show: Google's title, or the domain when the title is only a citation mark like "1". */
   const showTitle = (r) => {
     const t = tidyTitle(r.title).trim();
-    return t.length > 2 ? t : r.domain || t;
+    return t.length > 2 ? t : r.domain || t || 'Untitled source';
   };
-  const linkCell = (r) => (r.url ? r.url : `${r.domain} (link hidden by Google)`);
+  const linkCell = (r) => (r.url ? r.url : r.domain ? `${r.domain} (link hidden by Google)` : 'Link hidden by Google');
 
   function mdTable(headers, rows) {
     if (!rows.length) return '';
