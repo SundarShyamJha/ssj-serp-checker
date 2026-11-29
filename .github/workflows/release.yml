@@ -1,0 +1,36 @@
+name: Release
+
+# Push a tag like v1.2.0 and this builds both downloads and publishes the release.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install the MCP bundle tool
+        run: npm install -g @anthropic-ai/mcpb
+      - name: Test
+        run: |
+          npm install --no-save jsdom
+          node connector/test/offline.test.js
+          node connector/test/reader.test.js
+      - name: Build the extension zip and the connector bundle
+        run: node scripts/pack.js
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            dist/ssj-serp-checker-extension.zip \
+            dist/ssj-serp-checker.mcpb \
+            --title "SSJ Serp Checker ${GITHUB_REF_NAME#v}" \
+            --notes-file .github/release-notes.md

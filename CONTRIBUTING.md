@@ -15,6 +15,10 @@ Thanks for helping. Bug reports, fixes for Google layout changes and new feature
 3. Run the tests: `npm test`. If you changed the extension or the page reader, also run `npm run test:e2e` (needs Playwright and Chrome for Testing).
 4. Open a pull request that says what changed and how you tested it.
 
+## Releasing
+
+Bump the version in `connector/manifest.json`, `extension/manifest.json`, `package.json` and `CHANGELOG.md`, update `.github/release-notes.md`, then push a tag such as `v1.2.0`. The Release workflow tests, builds both downloads and publishes them.
+
 ## Ground rules
 
 - **No runtime dependencies.** Both parts are plain JavaScript with no libraries, so they are easy to audit and nothing breaks when a package changes.
