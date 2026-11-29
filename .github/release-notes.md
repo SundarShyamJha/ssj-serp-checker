@@ -1,4 +1,4 @@
-**SSJ Serp Checker 1.3.0** gets every link. Searches now run in your own Chrome session with personal results off, so Google links every result straight to its page, and the extension works from a new side panel right beside the Google tab. See the [changelog](https://github.com/SundarShyamJha/ssj-serp-checker/blob/main/CHANGELOG.md).
+**SSJ Serp Checker 1.3.1** makes Claude's checks always finish: the connector sends checks only to the newest copy of the extension, and hands any page the extension could not read to Claude's browser. It builds on 1.3.0, which gets every link. Searches now run in your own Chrome session with personal results off, so Google links every result straight to its page, and the extension works from a new side panel right beside the Google tab. See the [changelog](https://github.com/SundarShyamJha/ssj-serp-checker/blob/main/CHANGELOG.md).
 
 SSJ Serp Checker is a free, open-source Google rank checker for any country or city.
 

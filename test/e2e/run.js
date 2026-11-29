@@ -78,6 +78,35 @@ function connector(env) {
   return { child, call, tool, close: () => child.kill() };
 }
 
+// A pretend copy of the extension that only polls the connector (to test two copies at once).
+function fakeExtension(port, version, onJob) {
+  const http = require('http');
+  let stop = false;
+  const call = (method, p, body) =>
+    new Promise((resolve) => {
+      const r = http.request({ host: '127.0.0.1', port, method, path: p, headers: { Host: `127.0.0.1:${port}`, Origin: 'chrome-extension://fakefakefakefake', 'X-SSJ': '1', 'Content-Type': 'application/json' } }, (res) => {
+        let d = '';
+        res.on('data', (c) => (d += c));
+        res.on('end', () => resolve(d ? JSON.parse(d) : {}));
+      });
+      r.on('error', () => resolve({}));
+      if (body) r.write(JSON.stringify(body));
+      r.end();
+    });
+  const got = [];
+  (async () => {
+    while (!stop) {
+      const r = await call('GET', `/poll?client=fake-${version}&v=${version}&b=chrome`);
+      if (r && r.job) {
+        got.push(r.job);
+        if (onJob) await onJob(r.job, (ev) => call('POST', '/event', Object.assign({ job: r.job.id }, ev)));
+      }
+      if (!r || !Object.keys(r).length) await sleep(200);
+    }
+  })();
+  return { got, stop: () => (stop = true) };
+}
+
 (async () => {
   const mock = await start(443);
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'ssj-e2e-'));
@@ -273,7 +302,17 @@ function connector(env) {
     const b = await app.evaluate(async () => (await chrome.storage.session.get('ssj_bridge')).ssj_bridge);
     assert.ok(b && b.connected);
   });
+  // An old copy of the extension installed alongside the new one must never get Claude's checks.
+  const oldCopy = fakeExtension(47615, '1.2.1');
+  await sleep(1500);
+  await t('extension_status names both copies and says to remove the old one', async () => {
+    const st = (await conn.tool('extension_status')).text;
+    assert.match(st, /extension v1\.3\.0/);
+    assert.match(st, /2 copies of the extension are running in Chrome \(v1\.3\.0, v1\.2\.1\)/);
+  });
   const run = await conn.tool('run_serp_check', { keywords: ['best rank checker'], country: 'United States', sections: ['all', 'videos'] }, 120000);
+  oldCopy.stop();
+  await t('the old copy got no check; the new extension ran it', () => assert.strictEqual(oldCopy.got.length, 0));
   await t('Claude\'s check ran in a background tab that closed afterwards, no extra window', async () => {
     const wins = await windowsNow();
     assert.strictEqual(wins.length, windowsBefore);
@@ -329,6 +368,45 @@ function connector(env) {
     assert.match(final, /"serp checker" · News/);
   });
   conn2.close();
+
+  console.log('A page the extension could not read is handed to the browser, so Claude always gets the result');
+  const conn4 = connector({ SSJ_PORTS: '47698', SSJ_WAIT_MS: '20000' });
+  await conn4.call('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'e2e', version: '1' } });
+  const half = fakeExtension(47698, '1.3.0', async (job, send) => {
+    const ok = { v: '1.3.0', s: 'ok', k: job.searches[1].keyword, t: 'videos', p: 1, gl: 'us', hl: 'en', ads: 0, ai: 0, ais: [], o: [], q: [], vi: [['A video', 'https://youtu.be/vid000001', '']], nw: [], fo: [], w: [], si: 1, loc: 'United States', src: 'ext' };
+    await send({ type: 'result', index: 0, data: { v: '1.3.0', s: 'nothing_read', k: 'x', t: 'all', p: 1, ais: [], o: [], q: [], vi: [], nw: [], fo: [], w: ['nothing_read'] } });
+    await send({ type: 'result', index: 1, data: ok });
+    await send({ type: 'done', status: 'done' });
+  });
+  await sleep(1200);
+  const partial = await conn4.tool('run_serp_check', { keywords: ['best rank checker'], country: 'us', sections: ['all', 'videos'] }, 60000);
+  half.stop();
+  await t('the report has the page that was read', () => assert.match(partial.text, /youtu\.be\/vid000001/));
+  await t('the unread page comes with browser steps, and Claude is told to carry on without asking', () => {
+    assert.match(partial.text, /read 1 of 2 page\(s\)/);
+    assert.match(partial.text, /Do not stop here and do not ask the user/);
+    assert.match(partial.text, /1\. "best rank checker" · main results page · page 1/);
+    assert.ok(!/videos tab · page 1\n/.test(partial.text.split('Searches:')[1] || ''), 'the read page was planned again');
+    assert.match(partial.text, /ssjReadPage\('parts'\)/);
+  });
+  conn4.close();
+
+  console.log('An out-of-date extension: the browser route, with a note to update');
+  const conn5 = connector({ SSJ_PORTS: '47697', SSJ_WAIT_MS: '5000' });
+  await conn5.call('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'e2e', version: '1' } });
+  const stale = fakeExtension(47697, '1.2.1');
+  await sleep(1200);
+  const viaBrowser = await conn5.tool('run_serp_check', { keywords: ['best rank checker'], country: 'us' }, 30000);
+  const stStale = (await conn5.tool('extension_status')).text;
+  stale.stop();
+  await t('an out-of-date extension never gets the check; Claude reads it in the browser', () => {
+    assert.strictEqual(stale.got.length, 0);
+    assert.match(viaBrowser.text, /out of date \(v1\.2\.1; checks need v1\.3\.0 or newer\)/);
+    assert.match(viaBrowser.text, /Do not stop or ask the user first/);
+    assert.match(viaBrowser.text, /ssjReadPage\('parts'\)/);
+  });
+  await t('extension_status says it is out of date and how to update', () => assert.match(stStale, /out of date.*releases\/latest/s));
+  conn5.close();
 
   console.log('Without the extension');
   const conn3 = connector({ SSJ_NO_BRIDGE: '1' });

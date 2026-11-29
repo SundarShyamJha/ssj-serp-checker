@@ -20,6 +20,19 @@ const SEEN_FRESH_MS = 40000;
 const LOST_AFTER_MS = 120000;
 const MAX_BODY = 4 * 1024 * 1024;
 const KEEP_JOBS = 30;
+// Older extensions read Google in a way that no longer works; checks only go to this version or newer.
+const MIN_EXTENSION = '1.3.0';
+
+/** Compares two "1.2.3" versions: negative, zero or positive. */
+function compareVersions(a, b) {
+  const pa = String(a || '0').split('.').map((x) => parseInt(x, 10) || 0);
+  const pb = String(b || '0').split('.').map((x) => parseInt(x, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d;
+  }
+  return 0;
+}
 
 class Bridge {
   constructor({ version, log } = {}) {
@@ -34,6 +47,23 @@ class Bridge {
     this.watchers = new Map();
     this.lastSeen = 0;
     this.extension = null;
+    // Every copy of the extension that polls, by its client id: two copies can be installed at once.
+    this.clients = new Map();
+  }
+
+  /** Copies of the extension seen recently, newest version first. */
+  freshClients() {
+    const now = Date.now();
+    return [...this.clients.entries()]
+      .filter(([, c]) => now - c.lastSeen < SEEN_FRESH_MS && c.version)
+      .map(([id, c]) => Object.assign({ id }, c))
+      .sort((a, b) => compareVersions(b.version, a.version));
+  }
+
+  /** The copy that gets checks: the newest version seen recently, if it is new enough. */
+  bestClient() {
+    const best = this.freshClients()[0];
+    return best && compareVersions(best.version, MIN_EXTENSION) >= 0 ? best : null;
   }
 
   /** Opens the bridge on the first free port. Resolves to the port, or null if none was free. */
@@ -63,8 +93,15 @@ class Bridge {
     if (this.server) this.server.close();
   }
 
+  /** A copy of the extension that can run checks is linked. */
   connected() {
-    return Date.now() - this.lastSeen < SEEN_FRESH_MS;
+    return !!this.bestClient();
+  }
+
+  /** Only an out-of-date copy of the extension is linked. */
+  outdated() {
+    const all = this.freshClients();
+    return all.length > 0 && !this.bestClient();
   }
 
   status() {
@@ -72,7 +109,10 @@ class Bridge {
       connected: this.connected(),
       port: this.port,
       lastSeenSecondsAgo: this.lastSeen ? Math.round((Date.now() - this.lastSeen) / 1000) : null,
-      extension: this.extension,
+      extension: this.bestClient() || this.freshClients()[0] || this.extension,
+      copies: this.freshClients().map((c) => ({ version: c.version, browser: c.browser })),
+      outdated: this.outdated(),
+      minVersion: MIN_EXTENSION,
     };
   }
 
@@ -167,8 +207,14 @@ class Bridge {
   }
 
   flushPollers() {
-    while (this.queue.length && this.pollers.length) {
-      const poller = this.pollers.shift();
+    // Checks go only to the newest copy of the extension; an older copy installed alongside
+    // it (or one too old to read Google properly) is left waiting and gets nothing.
+    const best = this.bestClient();
+    if (!best) return;
+    while (this.queue.length) {
+      const i = this.pollers.findIndex((p) => p.client === best.id);
+      if (i < 0) return;
+      const [poller] = this.pollers.splice(i, 1);
       const id = this.queue.shift();
       const job = this.jobs.get(id);
       if (!job || job.status !== 'queued') continue;
@@ -257,6 +303,8 @@ class Bridge {
   seen(params) {
     this.lastSeen = Date.now();
     this.extension = { version: params.get('v') || '', browser: params.get('b') || '' };
+    const id = params.get('client') || 'unknown';
+    this.clients.set(id, { version: this.extension.version, browser: this.extension.browser, lastSeen: this.lastSeen });
   }
 
   applyEvent(ev) {
@@ -296,4 +344,4 @@ class Bridge {
   }
 }
 
-module.exports = { Bridge, PORTS };
+module.exports = { Bridge, PORTS, MIN_EXTENSION, compareVersions };
