@@ -24,7 +24,7 @@ const { Bridge } = require('./bridge');
 
 const SERVER_NAME = 'sundar-serp-checker';
 const SERVER_TITLE = 'SSJ Serp Checker';
-const SERVER_VERSION = '1.3.0';
+const SERVER_VERSION = '1.3.1';
 const SUPPORTED_PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const READER = `${fs.readFileSync(path.join(__dirname, 'shared', 'reader-core.js'), 'utf8').trim()}\n\nawait ssjReadPage('parts');`;
 const WAIT_MS = Number(process.env.SSJ_WAIT_MS) || 40000;
@@ -228,11 +228,21 @@ function planText(plan, { intro, searches, jobId } = {}) {
 }
 
 const NOT_CONNECTED_INTRO =
-  'The SSJ Serp Checker browser extension is not connected, so run this check through the browser instead (steps below). ' +
+  'The SSJ Serp Checker browser extension is not connected, so run this check through the browser now (steps below). Do not stop or ask the user first. ' +
   'Mention to the user once, after the report: installing the free SSJ Serp Checker extension makes checks faster, in one step, with every link.';
 
+function outdatedIntro() {
+  const s = bridge.status();
+  const v = s.copies.map((c) => `v${c.version}`).join(', ');
+  return `The SSJ Serp Checker extension in Chrome is out of date (${v}; checks need v${s.minVersion} or newer), so run this check through the browser now (steps below). Do not stop or ask the user first. ` +
+    `After the report, tell the user once: update the extension from ${EXTENSION_URL}/releases/latest (replace the folder's contents, then click the reload arrow on its card in chrome://extensions), and remove any older copy of SSJ Serp Checker there.`;
+}
+
+/** A page the extension actually read (not empty, not stopped by a robot check). */
+const usable = (r) => !!r && typeof r === 'object' && ['ok', 'no_results'].includes(r.s);
+
 function jobRuns(job) {
-  return job.results.filter(Boolean);
+  return job.results.filter(usable);
 }
 
 function progressLine(job) {
@@ -251,7 +261,8 @@ function jobReply(job, format, plan) {
       : '';
     return `Still running in the SSJ Serp Checker extension (job_id "${job.id}"). ${job.status === 'queued' ? 'Waiting for the extension to start it.' : progressLine(job)}${human}\nCall get_check_results with job_id "${job.id}" to wait for the rest. Do not start the same check again.`;
   }
-  const missing = job.searches.filter((s) => !job.results[s.index]);
+  // Pages the extension could not read go to the browser route, so the check always finishes.
+  const missing = job.searches.filter((s) => !usable(job.results[s.index]));
   const report = runs.length ? serp.render(runs, opts) : '';
   if (runs.length) remember(runs, opts);
   if (job.status === 'done' && !missing.length) {
@@ -263,11 +274,17 @@ function jobReply(job, format, plan) {
     lost: job.message,
     failed: `The extension reported a problem: ${job.message}`,
     cancelled: job.message,
-    done: 'Some pages could not be read.',
+    done: 'The extension could not read some pages.',
   }[job.status] || job.message;
   const head = report ? `${report}\n\n---\n\n` : '';
   if (!missing.length) return `${head}Note: ${why}`;
-  const rest = plan ? planText(plan, { searches: missing, jobId: job.id, intro: `The extension read ${runs.length} of ${job.searches.length} page(s). ${why} Read the remaining ${missing.length} page(s) in the browser:` }) : '';
+  const rest = plan
+    ? planText(plan, {
+      searches: missing,
+      jobId: job.id,
+      intro: `The extension read ${runs.length} of ${job.searches.length} page(s). ${why} Do not stop here and do not ask the user: read the remaining ${missing.length} page(s) in the browser now, with the steps below, so the user gets the full result.`,
+    })
+    : '';
   return `${head}${rest || `Note: ${why} ${missing.length} page(s) were not read.`}`;
 }
 
@@ -319,7 +336,7 @@ const HANDLERS = {
     const made = makePlan(a, 'run_serp_check');
     if (made.text) return made.text;
     const { plan } = made;
-    if (!bridge.connected()) return planText(plan, { intro: NOT_CONNECTED_INTRO });
+    if (!bridge.connected()) return planText(plan, { intro: bridge.outdated() ? outdatedIntro() : NOT_CONNECTED_INTRO });
     const job = bridge.createJob({
       searches: plan.searches,
       sections: plan.sections,
@@ -331,7 +348,7 @@ const HANDLERS = {
     // The extension never picked it up (busy, or Chrome closed just now): use the browser route.
     if (job.status === 'queued' && !bridge.connected()) {
       bridge.cancelJob(job.id, 'The extension did not pick up the check.');
-      return planText(plan, { intro: NOT_CONNECTED_INTRO });
+      return planText(plan, { intro: bridge.outdated() ? outdatedIntro() : NOT_CONNECTED_INTRO });
     }
     return jobReply(job, a.format, plan);
   },
@@ -370,8 +387,14 @@ const HANDLERS = {
 
   async extension_status() {
     const s = bridge.status();
+    const extra = s.copies.length > 1
+      ? ` Note: ${s.copies.length} copies of the extension are running in Chrome (${s.copies.map((c) => `v${c.version}`).join(', ')}). Checks go to the newest one; tell the user to remove the older copies in chrome://extensions.`
+      : '';
     if (s.connected) {
-      return `The SSJ Serp Checker extension is connected (extension ${s.extension && s.extension.version ? `v${s.extension.version}` : 'version unknown'}, local bridge port ${s.port}). run_serp_check will use it.`;
+      return `The SSJ Serp Checker extension is connected (extension v${s.extension.version}, local bridge port ${s.port}). run_serp_check will use it.${extra}`;
+    }
+    if (s.outdated) {
+      return `The SSJ Serp Checker extension is linked but out of date (${s.copies.map((c) => `v${c.version}`).join(', ')}; checks need v${s.minVersion} or newer). run_serp_check still works through the browser route. To update: download the extension from ${EXTENSION_URL}/releases/latest, replace the folder's contents, then click the reload arrow on its card in chrome://extensions. Remove any older copy of SSJ Serp Checker there.`;
     }
     return [
       'The SSJ Serp Checker extension is not connected. run_serp_check still works through the browser route.',

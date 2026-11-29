@@ -3,7 +3,7 @@
   "manifest_version": "0.3",
   "name": "sundar-serp-checker",
   "display_name": "SSJ Serp Checker",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "Unbiased, location-specific Google rankings for Claude: AI Overview sources, organic results, videos, news and forums, in ranking order, with links to copy. Faster, with every link, with the SSJ Serp Checker extension; works without it too.",
   "long_description": "SSJ Serp Checker by Sundar Shyam Jha, written from scratch with no libraries. Give Claude keywords and a country (and optionally a city) and get an ordered report: AI Overview cited sources, organic results, People also ask, videos, news and forums, plus copy-ready link lists. With the free SSJ Serp Checker Chrome extension, the whole check runs in a background tab of your own Chrome (personal results off, location set) and comes back in one step, with every link. Without the extension it still works: Claude opens each search in your browser and reads it with the connector's page reader. The connector never contacts Google itself and never gets around Google's robot checks; you answer those yourself.",
   "author": {

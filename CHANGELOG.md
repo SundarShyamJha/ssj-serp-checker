@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.1 (29 November 2026)
+
+**Fixed**
+
+- Claude's checks could still come back empty when an older copy of the extension (1.2.x) was installed next to the new one. Both copies linked to the connector, and the old one could pick up the check. The connector now sends checks only to the newest copy, never to a copy older than 1.3.0, and `extension_status` says when more than one copy is running so you can remove the old one.
+- A check from Claude now always ends with results. Any page the extension could not read (or every page, if only an out-of-date copy is linked) comes back with browser steps for just those pages, and Claude is told to read them straight away instead of stopping.
+
 ## 1.3.0 (29 November 2026)
 
 **Fixed**

@@ -311,8 +311,22 @@ async function bridgeTests() {
   });
   await check('not connected until the extension polls', async () => assert.strictEqual(b.connected(), false));
   const job = b.createJob({ searches: [{ url: 'https://www.google.com/search?q=a', keyword: 'a', vertical: 'all', page: 1 }, { url: 'https://www.google.com/search?q=a&udm=18', keyword: 'a', vertical: 'forums', page: 1 }], view: 'clean', sections: ['all'], region_label: 'United States', keywords: ['a'] });
-  await check('a waiting job is handed to the extension on its next poll', async () => {
-    const r = await req('GET', '/poll?client=t&v=1.0.0', { headers: ext });
+  await check('an out-of-date extension alone is "outdated", not connected, and gets no check', async () => {
+    const p = req('GET', '/poll?client=old&v=1.2.1', { headers: ext });
+    await new Promise((r) => setTimeout(r, 150));
+    assert.strictEqual(b.connected(), false);
+    assert.strictEqual(b.outdated(), true);
+    assert.strictEqual(job.status, 'queued');
+    b.pollers.filter((x) => x.client === 'old').forEach((x) => x.done({}));
+    assert.deepStrictEqual((await p).body, {});
+  });
+  await check('a waiting job is handed to the newest copy on its next poll, never the old one', async () => {
+    const old = req('GET', '/poll?client=old&v=1.2.1', { headers: ext });
+    await new Promise((r) => setTimeout(r, 100));
+    const r = await req('GET', '/poll?client=t&v=1.3.0', { headers: ext });
+    b.pollers.filter((x) => x.client === 'old').forEach((x) => x.done({}));
+    assert.deepStrictEqual((await old).body, {});
+    assert.deepStrictEqual(b.status().copies.map((c) => c.version), ['1.3.0', '1.2.1']);
     assert.strictEqual(r.body.job.id, job.id);
     assert.strictEqual(r.body.job.searches.length, 2);
     assert.strictEqual(b.connected(), true);
